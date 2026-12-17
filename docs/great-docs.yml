@@ -14,6 +14,11 @@ logo:
   dark: assets/logo-dark.svg
   show_title: true
 
+# Loose .md files beside this config, such as reference.md, are for developers;
+# the published pages are the user guide and the API reference
+site_root:
+  pages: false
+
 authors:
   - name: Troy N. Smith
     role: Author
