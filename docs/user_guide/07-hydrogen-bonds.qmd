@@ -1,6 +1,6 @@
 ---
 title: Hydrogen bonds
-description: Finding hydrogen bonds, and counting them by class.
+description: Finding hydrogen bonds, counting them by class, and grouping molecules into clusters.
 ---
 
 ```{python}
@@ -66,3 +66,32 @@ where $b$ runs over the bonds, $t_b$ is the frame of bond $b$ and $c_b$ its clas
 ```{python}
 list(stats.pairs.items())[:4]
 ```
+
+## Clusters
+
+`hydrogen_bond_clusters()` groups the liquid molecules in each frame into **hydrogen-bond clusters**: molecules joined by intermolecular hydrogen bonds, directly or through other molecules. The wall never joins two molecules, and a molecule with no intermolecular bond is a cluster of size 1, so every molecule is in exactly one cluster:
+
+```{python}
+import matplotlib.pyplot as plt
+
+clusters = mdsystems.hydrogen_bond_clusters(bonds)
+
+fig, ax = plt.subplots()
+ax.bar(clusters.sizes, clusters.counts.mean(axis=0))
+ax.set_xlabel("cluster size / molecules")
+ax.set_ylabel("clusters per frame")
+ax.set_yscale("log")
+plt.show()
+```
+
+In each frame $t$, the graph has a node for each of the $N$ liquid molecules and an edge for each intermolecular hydrogen bond between two of them. Its clusters are the connected components, and
+
+$$
+n_s(t) = \left\lvert \{ C \in \mathcal{C}(t) : \lvert C \rvert = s \} \right\rvert,
+\qquad
+\sum_s s \, n_s(t) = N,
+\qquad
+\langle s \rangle(t) = \frac{N}{\sum_s n_s(t)},
+$$
+
+where $\mathcal{C}(t)$ is the set of clusters at frame $t$ and $\lvert C \rvert$ the number of molecules in cluster $C$. $n_s(t)$ is returned as `counts`, with the sizes $s$ as `sizes`, and $\langle s \rangle(t)$, the mean size over clusters, as `mean_size`. Because every molecule is counted, $\sum_s s \, n_s / N$ is a distribution you can compare between systems of different size. By default the liquid is every molecule outside the frameworks; pass `molecules=` to choose.

@@ -1,5 +1,6 @@
 """Hydrogen bonds: detection and statistics."""
 
+import dataclasses
 from pathlib import Path
 
 import MDAnalysis as mda
@@ -164,3 +165,67 @@ def test_criteria_must_be_quantities(universe):
         mdsystems.hydrogen_bonds(o, o, d_a_cutoff=3.5)  # ty: ignore[invalid-argument-type]
     with pytest.raises(TypeError, match="d_h_a_angle_cutoff"):
         mdsystems.hydrogen_bonds(o, o, d_h_a_angle_cutoff=150)  # ty: ignore[invalid-argument-type]
+
+
+def test_clusters_cover_every_liquid_molecule_in_every_frame(bonds):
+    clusters = mdsystems.hydrogen_bond_clusters(bonds)
+
+    assert clusters.n_molecules == 157
+    np.testing.assert_array_equal(clusters.counts @ clusters.sizes, 157)
+    np.testing.assert_allclose(clusters.mean_size, 157 / clusters.counts.sum(axis=1))
+    assert clusters.counts.shape == (20, len(clusters.sizes))
+
+
+def _chain(n_frames=1):
+    """Molecules 0-1-2 bonded in a chain, 3 alone, 4 bonded only to the wall (5)."""
+    universe = mda.Universe.empty(
+        12, n_residues=6, atom_resindex=np.repeat(np.arange(6), 2), trajectory=False
+    )
+    universe.add_TopologyAttr("names", ["O", "H"] * 6)
+    universe.add_TopologyAttr("resnames", ["L"] * 5 + ["W"])
+    universe.add_TopologyAttr("masses", [16.0, 1.0] * 6)
+    universe.add_TopologyAttr("bonds", [(2 * i, 2 * i + 1) for i in range(6)])
+    # O at x = 0, 2.8, 5.6 along a line, H pointing to the next; 3 far; 4 donates to 5
+    oxygens = [
+        [0, 0, 0],
+        [2.8, 0, 0],
+        [5.6, 0, 0],
+        [20, 20, 20],
+        [0, 20, 0],
+        [2.8, 20, 0],
+    ]
+    hydrogens = [
+        [1, 0, 0],
+        [3.8, 0, 0],
+        [5.6, 1, 10],
+        [20, 21, 20],
+        [1, 20, 0],
+        [2.8, 21, 10],
+    ]
+    frame = np.empty((12, 3))
+    frame[0::2], frame[1::2] = oxygens, hydrogens
+    universe.load_new(
+        np.array([frame] * n_frames, dtype=np.float32), format=MemoryReader
+    )
+    for ts in universe.trajectory:
+        ts.dimensions = [40.0, 40.0, 40.0, 90.0, 90.0, 90.0]
+    return universe
+
+
+def test_clusters_follow_bonds_and_the_wall_never_joins():
+    universe = _chain()
+    oxygens = universe.select_atoms("name O")
+    bonds = mdsystems.hydrogen_bonds(oxygens, oxygens)
+    # Toy wall: the classes are read from bonds, so mark the bond to W as a wall bond
+    to_wall = universe.atoms[bonds.acceptor].resnames == "W"
+    classes = np.where(to_wall, "wall", bonds.bond_class)
+    bonds = dataclasses.replace(bonds, bond_class=classes)
+    liquid = universe.select_atoms("resname L")
+
+    clusters = mdsystems.hydrogen_bond_clusters(bonds, liquid)
+
+    # {0, 1, 2}, {3}, {4}
+    assert clusters.n_molecules == 5
+    np.testing.assert_array_equal(clusters.sizes, [1, 2, 3])
+    np.testing.assert_array_equal(clusters.counts, [[2, 0, 1]])
+    np.testing.assert_allclose(clusters.mean_size, [5 / 3])

@@ -1,8 +1,10 @@
 """Analysis of molecular dynamics trajectories, built on MDAnalysis."""
 
 from ._hbonds import (
+    HydrogenBondClusters,
     HydrogenBonds,
     HydrogenBondStatistics,
+    hydrogen_bond_clusters,
     hydrogen_bond_statistics,
     hydrogen_bonds,
 )
@@ -21,6 +23,7 @@ from ._units import ureg
 
 __all__ = [
     "RDF",
+    "HydrogenBondClusters",
     "HydrogenBondStatistics",
     "HydrogenBonds",
     "IntramolecularDistances",
@@ -28,6 +31,7 @@ __all__ = [
     "RadiusOfGyration",
     "Simulation",
     "Sites",
+    "hydrogen_bond_clusters",
     "hydrogen_bond_statistics",
     "hydrogen_bonds",
     "intramolecular_distances",
