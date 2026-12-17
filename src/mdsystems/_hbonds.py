@@ -1,0 +1,287 @@
+"""Hydrogen bonds: detection, and statistics by hydrogen bond class."""
+
+import warnings
+from dataclasses import dataclass
+
+import numpy as np
+from MDAnalysis import AtomGroup, Universe
+from MDAnalysis.analysis.hydrogenbonds import HydrogenBondAnalysis
+from pint import Quantity
+
+from ._simulation import _atoms, _frameworks
+from ._units import ANGSTROM, PICOSECOND, magnitude, quantity, ureg
+
+DEGREE = ureg.degree
+
+CLASSES = ("intramolecular", "intermolecular", "wall")
+"""The hydrogen bond classes, in the order results list them."""
+
+_D_A_CUTOFF = 3.5 * ANGSTROM
+_D_H_A_ANGLE_CUTOFF = 150.0 * DEGREE
+
+# Lighter than any atom but hydrogen, including deuterium
+_HYDROGEN_MASS = 2.5
+
+
+@dataclass(frozen=True, eq=False)
+class HydrogenBonds:
+    """Every hydrogen bond found, one row per bond per frame.
+
+    Attributes
+    ----------
+    universe
+        The universe the atom indices refer to.
+    frames
+        Every frame searched, shape ``(M,)``, including frames with no bonds.
+    time
+        The time of each searched frame, in ps.
+    frame
+        The frame of each bond.
+    donor, hydrogen, acceptor
+        Atom indices of each bond's donor, hydrogen and acceptor, into
+        ``universe.atoms``.
+    distance
+        Donor–acceptor distance of each bond, in Å.
+    angle
+        Donor–hydrogen–acceptor angle of each bond, in degrees.
+    bond_class
+        Each bond's hydrogen bond class: ``"intramolecular"``,
+        ``"intermolecular"`` or ``"wall"``.
+    """
+
+    universe: Universe
+    frames: np.ndarray
+    time: Quantity
+    frame: np.ndarray
+    donor: np.ndarray
+    hydrogen: np.ndarray
+    acceptor: np.ndarray
+    distance: Quantity
+    angle: Quantity
+    bond_class: np.ndarray
+
+    def __len__(self) -> int:
+        """The number of bonds, summed over frames."""
+        return len(self.frame)
+
+
+@dataclass(frozen=True)
+class HydrogenBondStatistics:
+    """Hydrogen bonds counted per frame, by class and by the atoms they join.
+
+    Attributes
+    ----------
+    per_frame
+        Bonds in each searched frame, by class and as ``"total"``.
+    mean, std
+        Mean and standard deviation over frames of ``per_frame``.
+    pairs
+        Mean bonds per frame for each (donor residue name, donor atom name,
+        acceptor residue name, acceptor atom name), most frequent first.
+    """
+
+    per_frame: dict[str, np.ndarray]
+    mean: dict[str, float]
+    std: dict[str, float]
+    pairs: dict[tuple[str, str, str, str], float]
+
+
+def hydrogen_bonds(
+    donors: AtomGroup,
+    acceptors: AtomGroup,
+    *,
+    d_a_cutoff: Quantity = _D_A_CUTOFF,
+    d_h_a_angle_cutoff: Quantity = _D_H_A_ANGLE_CUTOFF,
+    start: int | None = None,
+    stop: int | None = None,
+    step: int | None = None,
+) -> HydrogenBonds:
+    r"""Find the hydrogen bonds from ``donors`` to ``acceptors`` in each frame.
+
+    Each donor's hydrogens are the atoms bonded to it in the topology that
+    are lighter than 2.5 u; a donor with none, such as a siloxane oxygen,
+    gives no bonds. Distances are minimum-image, so any wrapping state works.
+    The defaults are close to GROMACS's, so results compare with
+    ``gmx hbond``.
+
+    Parameters
+    ----------
+    donors
+        Atoms that donate a hydrogen, such as hydroxyl oxygens.
+    acceptors
+        Atoms that accept one.
+    d_a_cutoff
+        Largest donor–acceptor distance, a length.
+    d_h_a_angle_cutoff
+        Smallest donor–hydrogen–acceptor angle, an angle such as
+        ``150 * ureg.degree``.
+    start, stop, step
+        Frames to search. Defaults to every frame.
+
+    Returns
+    -------
+    HydrogenBonds
+        Every bond found, with its hydrogen bond class.
+
+    Raises
+    ------
+    ValueError
+        If no donor has a hydrogen bonded to it, or ``acceptors`` is empty.
+
+    Notes
+    -----
+    Donor $D$, its hydrogen $H$ and acceptor $A$ are hydrogen-bonded at a frame
+    when
+
+    $$
+    \lVert \mathbf{x}_A - \mathbf{x}_D \rVert \le d_\text{DA}
+    \quad\text{and}\quad
+    \angle DHA \ge \theta_\text{DHA},
+    $$
+
+    where $\mathbf{x}$ are minimum-image positions, $\angle DHA$ is the angle at
+    the hydrogen between $D$ and $A$, $d_\text{DA}$ is ``d_a_cutoff`` and
+    $\theta_\text{DHA}$ is ``d_h_a_angle_cutoff``. GROMACS instead asks for the
+    angle at the donor, $\angle HDA \le 30°$, which is close to
+    $\angle DHA \ge 150°$ for an O–H bond of 1 Å and $d_\text{DA} = 3.5$ Å.
+
+    A bond's class is decided by molecule, never by atom: ``"wall"`` if the
+    donor or acceptor is in a framework, otherwise ``"intramolecular"`` if
+    both are in one residue and ``"intermolecular"`` if not.
+    """
+    distance = magnitude(d_a_cutoff, ANGSTROM, "d_a_cutoff")
+    angle = magnitude(d_h_a_angle_cutoff, DEGREE, "d_h_a_angle_cutoff")
+    universe = donors.universe
+    hydrogens = _hydrogens(donors)
+    if acceptors.n_atoms == 0:
+        msg = "No acceptors: the acceptor selection is empty."
+        raise ValueError(msg)
+
+    analysis = HydrogenBondAnalysis(
+        universe,
+        hydrogens_sel=_index_selection(hydrogens),
+        acceptors_sel=_index_selection(acceptors),
+        d_a_cutoff=distance,
+        d_h_a_angle_cutoff=angle,
+        update_selections=False,
+    )
+    first, last, stride = slice(start, stop, step).indices(universe.trajectory.n_frames)
+    with warnings.catch_warnings():
+        # MDAnalysis warns for every frame without a bond, which is no error
+        warnings.filterwarnings("ignore", "No hydrogen bonds were found")
+        analysis.run(start=first, stop=last, step=stride)
+
+    table = analysis.results.hbonds
+    donor = table[:, 1].astype(np.int64)
+    acceptor = table[:, 3].astype(np.int64)
+    return HydrogenBonds(
+        universe=universe,
+        frames=np.asarray(analysis.frames, dtype=np.int64),
+        time=quantity(np.asarray(analysis.times), PICOSECOND),
+        frame=table[:, 0].astype(np.int64),
+        donor=donor,
+        hydrogen=table[:, 2].astype(np.int64),
+        acceptor=acceptor,
+        distance=quantity(table[:, 4], ANGSTROM),
+        angle=quantity(table[:, 5], DEGREE),
+        bond_class=_classify(universe, donor, acceptor),
+    )
+
+
+def hydrogen_bond_statistics(bonds: HydrogenBonds) -> HydrogenBondStatistics:
+    r"""Count hydrogen bonds per frame, by hydrogen bond class and by atom pair.
+
+    Parameters
+    ----------
+    bonds
+        Bonds from [](`~mdsystems.hydrogen_bonds`).
+
+    Returns
+    -------
+    HydrogenBondStatistics
+        Counts per frame, their mean and standard deviation, and the mean
+        count per frame of each donor–acceptor atom pair.
+
+    Notes
+    -----
+    For class $c$,
+
+    $$
+    n_c(t) = \sum_{b} \mathbf{1}\!\left[ t_b = t,\ c_b = c \right],
+    \qquad
+    \bar n_c = \frac{1}{M} \sum_t n_c(t),
+    \qquad
+    \sigma_c = \sqrt{\frac{1}{M} \sum_t \left( n_c(t) - \bar n_c \right)^2},
+    $$
+
+    where $b$ runs over the bonds, $t_b$ is the frame of bond $b$ and $c_b$ its
+    class, and $t$ runs over the $M$ frames searched, including frames with no
+    bonds. ``"total"`` counts every class. Each atom pair's count is
+    $\bar n$ over the bonds whose donor and acceptor have those residue and
+    atom names.
+    """
+    frames = bonds.frames
+    position = np.searchsorted(frames, bonds.frame)
+
+    per_frame = {}
+    for name in CLASSES:
+        mask = bonds.bond_class == name
+        per_frame[name] = np.bincount(position[mask], minlength=len(frames))
+    per_frame["total"] = np.bincount(position, minlength=len(frames))
+
+    atoms = _atoms(bonds.universe)
+    donors, acceptors = atoms[bonds.donor], atoms[bonds.acceptor]
+    columns = (donors.resnames, donors.names, acceptors.resnames, acceptors.names)
+    counts: dict[tuple[str, str, str, str], int] = {}
+    for d_res, d_name, a_res, a_name in zip(*columns, strict=True):
+        key = (str(d_res), str(d_name), str(a_res), str(a_name))
+        counts[key] = counts.get(key, 0) + 1
+    pairs = {
+        key: n / len(frames)
+        for key, n in sorted(counts.items(), key=lambda item: -item[1])
+    }
+
+    return HydrogenBondStatistics(
+        per_frame=per_frame,
+        mean={name: float(n.mean()) for name, n in per_frame.items()},
+        std={name: float(n.std()) for name, n in per_frame.items()},
+        pairs=pairs,
+    )
+
+
+def _hydrogens(donors: AtomGroup) -> AtomGroup:
+    """The light atoms bonded to ``donors`` in the topology."""
+    if donors.n_atoms == 0:
+        msg = "No donors: the donor selection is empty."
+        raise ValueError(msg)
+
+    pairs = donors.bonds.indices
+    partners = np.where(np.isin(pairs[:, 0], donors.ix), pairs[:, 1], pairs[:, 0])
+    bonded = _atoms(donors.universe)[np.unique(partners)]
+    hydrogens = bonded[bonded.masses < _HYDROGEN_MASS]
+    if hydrogens.n_atoms == 0:
+        msg = (
+            "No donor has a hydrogen bonded to it in the topology, so none can "
+            "donate a hydrogen bond."
+        )
+        raise ValueError(msg)
+    return hydrogens
+
+
+def _index_selection(group: AtomGroup) -> str:
+    return "index " + " ".join(map(str, group.ix))
+
+
+def _classify(
+    universe: Universe, donor: np.ndarray, acceptor: np.ndarray
+) -> np.ndarray:
+    """Each bond's hydrogen bond class, decided by molecule."""
+    in_wall = np.zeros(_atoms(universe).n_atoms, dtype=bool)
+    in_wall[_frameworks(universe).ix] = True
+    resindex = _atoms(universe).resindices
+
+    classes = np.where(
+        resindex[donor] == resindex[acceptor], "intramolecular", "intermolecular"
+    ).astype(object)
+    classes[in_wall[donor] | in_wall[acceptor]] = "wall"
+    return classes.astype(str)
