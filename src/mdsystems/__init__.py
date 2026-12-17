@@ -3,19 +3,28 @@
 from ._simulation import Simulation, open, write_nojump
 from ._sites import Sites
 from ._space import RadialDensityProfile, pore_centre, radial_density
-from ._structure import RDF, IntramolecularDistances, intramolecular_distances, rdf
+from ._structure import (
+    RDF,
+    IntramolecularDistances,
+    RadiusOfGyration,
+    intramolecular_distances,
+    radius_of_gyration,
+    rdf,
+)
 from ._units import ureg
 
 __all__ = [
     "RDF",
     "IntramolecularDistances",
     "RadialDensityProfile",
+    "RadiusOfGyration",
     "Simulation",
     "Sites",
     "intramolecular_distances",
     "open",
     "pore_centre",
     "radial_density",
+    "radius_of_gyration",
     "rdf",
     "ureg",
     "write_nojump",
