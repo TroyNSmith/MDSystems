@@ -1,6 +1,6 @@
 ---
 title: The pore
-description: The pore centre, the origin for distances from the pore axis.
+description: The pore centre, and the radial density profile around the pore axis.
 ---
 
 ```{python}
@@ -41,3 +41,41 @@ where:
 - $\mathbf{x}_\text{c}$ is the pore centre, reduced into the box cell.
 
 The wall's density is one minus the hole's, so its first Fourier component has its phase exactly $\pi$ from the hole's: that is the half box. The result does not depend on where the pore sits in the box, on the wall drifting across a box face, or on the [wrapping state](wrapping-state.qmd). A wall with no single hole, such as one with two identical pores, has $A_\alpha \approx 0$ and is refused, as is a box whose third vector is not along z.
+
+## Radial density profile
+
+`radial_density()` gives the number density of a selection against its distance from the pore axis, averaged over frames. Here it is for the octanol oxygens and carbons:
+
+```{python}
+import matplotlib.pyplot as plt
+
+from mdsystems import plot, ureg
+
+oxygens = sim.universe.select_atoms("resname OCT and name O01")
+carbons = sim.universe.select_atoms("resname OCT and name C0O")
+
+fig, ax = plt.subplots()
+for group, label in [(oxygens, "O01"), (carbons, "C0O")]:
+    profile = mdsystems.radial_density(group, bin_width=0.5 * ureg.angstrom)
+    plot.radial_density(profile, ax=ax, label=label)
+ax.legend()
+plt.show()
+```
+
+For histogram bin $k$, which covers $r_{k-1} \le r < r_k$,
+
+$$
+\rho(\bar r_k) = \frac{1}{M} \sum_t \frac{N_k(t)}{\pi \left( r_k^2 - r_{k-1}^2 \right) L_z(t)},
+\qquad
+N_k(t) = \sum_{i} \mathbf{1}\!\left[ r_{k-1} \le \lVert \mathbf{x}_i(t) - \mathbf{x}_\text{c}(t) \rVert < r_k \right],
+$$
+
+where:
+
+- $r_k = k \, \Delta r$ are the bin edges, with $\Delta r$ the `bin_width`, and $\bar r_k = (r_{k-1} + r_k)/2$ is the bin centre, returned as `r`;
+- $t$ runs over the $M$ frames chosen by `start`, `stop` and `step`, and $i$ over the atoms of the selection;
+- $\lVert \mathbf{x}_i(t) - \mathbf{x}_\text{c}(t) \rVert$ is the minimum-image distance in the xy plane from atom $i$ to the pore centre;
+- $L_z(t)$ is the box height, so the denominator is the volume of the cylindrical shell for bin $k$;
+- $\sum_t N_k(t)$ is returned as `counts`, and $\rho(\bar r_k)$ as `density`, in 1/Å³.
+
+A uniform liquid gives a flat profile; the layers above are the liquid ordering against the wall. `r_max` defaults to the radius of the largest circle inside the box in the xy plane, $\tfrac{1}{2} \min(h_a, h_b)$, where $h_a$ and $h_b$ are the distances between opposite box faces in that plane, and a larger one is refused.

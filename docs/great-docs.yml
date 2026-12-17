@@ -38,14 +38,17 @@ reference:
       - intramolecular_distances
       - IntramolecularDistances
   - title: Space
-    desc: The pore centre, the origin for distances from the pore axis.
+    desc: The pore centre, and densities against distance from the pore axis.
     contents:
       - pore_centre
+      - radial_density
+      - RadialDensityProfile
   - title: Plotting
     desc: Drawing results with matplotlib, from the plot extra.
     contents:
       - plot.rdf
       - plot.intramolecular_distances
+      - plot.radial_density
   - title: Units
     desc: The Pint registry for dimensional inputs.
     contents:

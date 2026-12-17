@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 
 from mdsystems import plot, ureg
+from mdsystems._space import RadialDensityProfile
 from mdsystems._structure import RDF, IntramolecularDistances
 
 mpl.use("Agg")
@@ -120,3 +121,21 @@ def test_import_without_matplotlib_names_the_extra(monkeypatch):
 
     with pytest.raises(ImportError, match=r"mdsystems\[plot\]"):
         importlib.import_module("mdsystems.plot")
+
+
+def test_radial_density_plots_density_in_the_inverse_cube_of_the_r_unit():
+    result = RadialDensityProfile(
+        r=R * ureg.angstrom,
+        counts=np.array([1, 2, 1]),
+        density=np.array([0.001, 0.002, 0.003]) / ureg.angstrom**3,
+    )
+
+    ax = plot.radial_density(result, r_unit="nm")
+
+    (line,) = ax.get_lines()
+    np.testing.assert_allclose(np.asarray(line.get_xdata(), dtype=float), R / 10)
+    np.testing.assert_allclose(
+        np.asarray(line.get_ydata(), dtype=float), [1.0, 2.0, 3.0]
+    )
+    assert ax.get_xlabel() == "r / nm"
+    assert ax.get_ylabel() == "number density / nm⁻³"
