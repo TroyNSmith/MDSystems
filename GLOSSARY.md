@@ -1,0 +1,61 @@
+# mdsystems
+
+Analysis of molecular dynamics trajectories, especially of liquids confined in pores, built on MDAnalysis.
+
+## Language
+
+### Trajectories
+
+**Wrapping state**:
+How a trajectory's positions relate to the periodic box: *wrapped*, *whole* or *nojump*.
+_Avoid_: mode, PBC mode, unwrapped
+
+**Wrapped**:
+Every atom is folded back into the primary box, so molecules may be split across its faces.
+_Avoid_: pbc
+
+**Whole**:
+Every molecule is unbroken across box faces, but molecules may still jump by a box vector between frames.
+
+**Nojump**:
+No atom jumps by a box vector between consecutive frames, so displacements over any lag are real displacements.
+_Avoid_: unwrapped
+
+**Start frame**:
+The frame from which a correlation measures displacements or reorientations, paired with frames a lag later.
+_Avoid_: origin, reference frame, segment
+
+### Sites
+
+**Site**:
+One point per molecule whose motion is analysed, such as a named atom or the molecule's centre of mass.
+_Avoid_: pseudo-atom, COM atom
+
+**Site function**:
+A rule that gives every site's position at the current frame, one site per residue.
+_Avoid_: transformation
+
+**Orientation vector**:
+One vector per molecule between two of its sites, such as O01→C0O. It is a direction, not a position.
+_Avoid_: displacement (that is a site's movement over a lag), bond vector
+
+**Anchor**:
+The site that places an orientation vector's molecule in space for spatial binning. It defaults to the vector's tail.
+
+### Space
+
+**Pore centre**:
+The geometric centre of the pore atoms in each frame. It is the origin for radial distances and z bounds.
+_Avoid_: box centre, system centre
+
+**Spatial bin**:
+A region (ring or slab) relative to the pore centre. For a correlation, a molecule belongs to the spatial bin it occupies at the start frame.
+_Avoid_: bin (on its own), shell, layer
+
+**Histogram bin**:
+An interval of a computed quantity (distance, angle) in a distribution such as the van Hove function.
+_Avoid_: bin (on its own)
+
+**Selection**:
+Which molecules and atoms are analysed, named by residue and atom names, never by where they are.
+_Avoid_: using a selection to filter by position (that is a spatial bin)
