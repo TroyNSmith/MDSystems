@@ -8,6 +8,11 @@ from MDAnalysis.analysis.base import AnalysisBase
 from MDAnalysis.analysis.rdf import InterRDF
 from MDAnalysis.lib.distances import calc_bonds
 from MDAnalysis.lib.mdamath import triclinic_vectors
+from pint import Quantity
+
+from .units import ANGSTROM, magnitude, quantity, ureg
+
+_BIN_WIDTH = 0.1 * ureg.angstrom
 
 
 @dataclass(frozen=True)
@@ -17,7 +22,7 @@ class RDF:
     Attributes
     ----------
     r
-        Histogram bin centres, Å.
+        Histogram bin centres, as lengths in Å.
     counts
         Pairs counted in each histogram bin, summed over frames.
     g
@@ -26,7 +31,7 @@ class RDF:
         pore radius the wall leaves fewer neighbours.
     """
 
-    r: np.ndarray
+    r: Quantity
     counts: np.ndarray
     g: np.ndarray
 
@@ -38,25 +43,25 @@ class IntramolecularDistances:
     Attributes
     ----------
     r
-        Histogram bin centres, Å.
+        Histogram bin centres, as lengths in Å.
     counts
         Pairs counted in each histogram bin, summed over frames.
     density
-        Probability density over r, per Å. Integrates to 1 when every distance
+        Probability density over r, in 1/Å. Integrates to 1 when every distance
         is shorter than ``r_max``.
     """
 
-    r: np.ndarray
+    r: Quantity
     counts: np.ndarray
-    density: np.ndarray
+    density: Quantity
 
 
 def rdf(
     a: AtomGroup,
     b: AtomGroup,
     *,
-    r_max: float | None = None,
-    bin_width: float = 0.1,
+    r_max: Quantity | None = None,
+    bin_width: Quantity = _BIN_WIDTH,
     start: int | None = None,
     stop: int | None = None,
     step: int | None = None,
@@ -71,17 +76,17 @@ def rdf(
     a, b
         Sites of the two selections.
     r_max
-        Largest distance, Å. Defaults to, and may not exceed, the radius of the
-        largest sphere inside the first frame's box.
+        Largest distance, a length. Defaults to, and may not exceed, the radius
+        of the largest sphere inside the first frame's box.
     bin_width
-        Width of each histogram bin, Å.
+        Width of each histogram bin, a length.
     start, stop, step
         Frames to average over. Defaults to every frame.
 
     Returns
     -------
     RDF
-        The RDF, with bin centres in Å.
+        The RDF, with bin centres in Å whatever unit ``r_max`` was given in.
     """
     edges = _edges(a, r_max, bin_width)
     analysis = InterRDF(
@@ -95,15 +100,15 @@ def rdf(
     analysis.run(start=first, stop=last, step=stride)
 
     results = analysis.results
-    return RDF(r=results.bins, counts=results.count, g=results.rdf)
+    return RDF(r=quantity(results.bins, ANGSTROM), counts=results.count, g=results.rdf)
 
 
 def intramolecular_distances(
     a: AtomGroup,
     b: AtomGroup,
     *,
-    r_max: float | None = None,
-    bin_width: float = 0.1,
+    r_max: Quantity | None = None,
+    bin_width: Quantity = _BIN_WIDTH,
     start: int | None = None,
     stop: int | None = None,
     step: int | None = None,
@@ -118,10 +123,10 @@ def intramolecular_distances(
     a, b
         Sites of the two selections.
     r_max
-        Largest distance, Å. Defaults to, and may not exceed, the radius of the
-        largest sphere inside the first frame's box.
+        Largest distance, a length. Defaults to, and may not exceed, the radius
+        of the largest sphere inside the first frame's box.
     bin_width
-        Width of each histogram bin, Å.
+        Width of each histogram bin, a length.
     start, stop, step
         Frames to average over. Defaults to every frame.
 
@@ -138,7 +143,9 @@ def intramolecular_distances(
     n_samples = len(analysis.pairs[0]) * analysis.n_frames
     density = counts / (n_samples * np.diff(edges))
     return IntramolecularDistances(
-        r=(edges[:-1] + edges[1:]) / 2, counts=counts, density=density
+        r=quantity((edges[:-1] + edges[1:]) / 2, ANGSTROM),
+        counts=counts,
+        density=quantity(density, 1 / ANGSTROM),
     )
 
 
@@ -177,22 +184,25 @@ def _frames(
     return slice(start, stop, step).indices(n_frames)
 
 
-def _edges(group: AtomGroup, r_max: float | None, bin_width: float) -> np.ndarray:
-    """Histogram bin edges from 0 to ``r_max``, which minimum image must allow."""
+def _edges(group: AtomGroup, r_max: Quantity | None, bin_width: Quantity) -> np.ndarray:
+    """Histogram bin edges from 0 to ``r_max`` in Å, which minimum image must allow."""
+    width = magnitude(bin_width, ANGSTROM, "bin_width")
     group.universe.trajectory[0]
     limit = _inscribed_radius(group.dimensions)
 
     if r_max is None:
-        r_max = limit
-    elif r_max > limit:
+        largest = limit
+    else:
+        largest = magnitude(r_max, ANGSTROM, "r_max")
+    if largest > limit:
         msg = (
-            f"r_max = {r_max} Å exceeds {limit:.2f} Å, the radius of the largest "
+            f"r_max = {largest:.2f} Å exceeds {limit:.2f} Å, the radius of the largest "
             "sphere inside the box; minimum-image distances undercount beyond it."
         )
         raise ValueError(msg)
 
-    n_bins = int(r_max / bin_width)
-    return np.linspace(0.0, n_bins * bin_width, n_bins + 1)
+    n_bins = int(largest / width)
+    return np.linspace(0.0, n_bins * width, n_bins + 1)
 
 
 def _inscribed_radius(dimensions: np.ndarray) -> float:

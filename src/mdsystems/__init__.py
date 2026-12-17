@@ -2,6 +2,7 @@
 
 from .simulation import Simulation, open, write_nojump
 from .structure import RDF, IntramolecularDistances, intramolecular_distances, rdf
+from .units import ureg
 
 __all__ = [
     "RDF",
@@ -10,5 +11,6 @@ __all__ = [
     "intramolecular_distances",
     "open",
     "rdf",
+    "ureg",
     "write_nojump",
 ]
