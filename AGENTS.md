@@ -5,5 +5,6 @@ Analysis of molecular dynamics trajectories, built on MDAnalysis. This is Troy's
 - **Vocabulary and decisions**: `GLOSSARY.md` and `docs/adr/`. Read both before changing how trajectories are opened, positioned or analysed.
 - **Reference code**: `ref/` holds the old mdsystems, mdevaluate and MDAnalysis, read-only and gitignored. `docs/reference.md` says how to recreate it and where to start reading; open it before porting behaviour or relying on how MDAnalysis works internally.
 - **Test data**: `tests/data/` is the full 12 GB run and stays out of git. `tests/fixtures/pore_oct/` holds its first 20 frames, wrapped, whole and nojump.
+- **Issues**: GitHub issues on TroyNSmith/MDSystems; `docs/agents/issue-tracker.md` and `docs/agents/triage-labels.md` give the `gh` commands and labels.
 - **Checks**: `uv run task check` runs every pre-commit hook. `uv run task --list` shows the individual tasks.
 - **Typing gotcha**: ty reads MDAnalysis's `universe.atoms` as optional and `AtomGroup - AtomGroup` as unsupported. Go through `_atoms()` in `simulation.py` and use `AtomGroup.subtract`.
