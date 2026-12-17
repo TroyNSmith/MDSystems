@@ -1,8 +1,8 @@
 """Analysis of molecular dynamics trajectories, built on MDAnalysis."""
 
-from .simulation import Simulation, open, write_nojump
-from .structure import RDF, IntramolecularDistances, intramolecular_distances, rdf
-from .units import ureg
+from ._simulation import Simulation, open, write_nojump
+from ._structure import RDF, IntramolecularDistances, intramolecular_distances, rdf
+from ._units import ureg
 
 __all__ = [
     "RDF",

@@ -10,7 +10,7 @@ from MDAnalysis.lib.distances import calc_bonds
 from MDAnalysis.lib.mdamath import triclinic_vectors
 from pint import Quantity
 
-from .units import ANGSTROM, magnitude, quantity, ureg
+from ._units import ANGSTROM, magnitude, quantity, ureg
 
 _BIN_WIDTH = 0.1 * ureg.angstrom
 

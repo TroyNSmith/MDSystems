@@ -13,3 +13,11 @@ An analysis that needs real displacements (MSD, ISF, van Hove) checks `sim.nojum
 ## Vocabulary
 
 Names follow `GLOSSARY.md`: use the term it defines, not one it lists under _Avoid_. A new concept gets its glossary entry in the same change.
+
+## Public and private names
+
+The public API of `mdsystems`, and of each public submodule, is exactly its `__all__`. Every other name starts with an underscore, modules included: `_simulation.py`, not `simulation.py`. A public submodule is listed in its parent's `__all__` and follows the same rule. `tests/test_api.py` checks this.
+
+Inside a private module, an underscore means "used only in this module". A name that other modules of the package import needs no underscore of its own: `from ._units import magnitude`, not `_magnitude`.
+
+Tests use only public names. A helper that seems to need its own test is a sign that it should be public, or that a public test is missing a case.

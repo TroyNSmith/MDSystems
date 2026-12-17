@@ -7,4 +7,4 @@ Analysis of molecular dynamics trajectories, built on MDAnalysis. This is Troy's
 - **Test data**: `tests/data/` is the full 12 GB run and stays out of git. `tests/fixtures/pore_oct/` holds its first 20 frames, wrapped, whole and nojump.
 - **Issues**: GitHub issues on TroyNSmith/MDSystems; `docs/agents/issue-tracker.md` and `docs/agents/triage-labels.md` give the `gh` commands and labels.
 - **Checks**: `uv run task check` runs every pre-commit hook. `uv run task cov` runs the tests as CI does, failing under 80% coverage. `uv run task --list` shows the individual tasks.
-- **Typing gotcha**: ty reads MDAnalysis's `universe.atoms` as optional and `AtomGroup - AtomGroup` as unsupported. Go through `_atoms()` in `simulation.py` and use `AtomGroup.subtract`.
+- **Typing gotcha**: ty reads MDAnalysis's `universe.atoms` as optional and `AtomGroup - AtomGroup` as unsupported. Go through `_atoms()` in `_simulation.py` and use `AtomGroup.subtract`.
