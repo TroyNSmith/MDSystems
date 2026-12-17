@@ -66,7 +66,7 @@ def rdf(
     stop: int | None = None,
     step: int | None = None,
 ) -> RDF:
-    """Compute the RDF of ``b`` around ``a``, never counting pairs in one residue.
+    r"""Compute the RDF of ``b`` around ``a``, never counting pairs in one residue.
 
     Distances are minimum-image, so any wrapping state works. g(r) is
     normalised by the density of ``b`` over the whole box.
@@ -87,6 +87,41 @@ def rdf(
     -------
     RDF
         The RDF, with bin centres in Å whatever unit ``r_max`` was given in.
+    Notes
+    -----
+    Histogram bin $k$ covers $r_{k-1} \le r < r_k$, and
+
+    $$
+    g(\bar r_k) = \frac{\langle V \rangle}{M N_a N_b} \, \frac{n_k}{\Delta V_k},
+    \qquad
+    n_k = \sum_{t} \sum_{i \in a} \sum_{\substack{j \in b \\ \operatorname{res}(j) \ne \operatorname{res}(i)}}
+        \mathbf{1}\!\left[ r_{k-1} \le d_{ij}(t) < r_k \right],
+    \qquad
+    \Delta V_k = \tfrac{4}{3} \pi \left( r_k^3 - r_{k-1}^3 \right),
+    $$
+
+    where:
+
+    - $r_k = k \, \Delta r$ for $k = 0, \dots, K$, with $\Delta r$ the ``bin_width``
+      and $K = \lfloor r_\text{max} / \Delta r \rfloor$, so the last edge $r_K$ may
+      fall just short of $r_\text{max}$;
+    - $\bar r_k = (r_{k-1} + r_k) / 2$ is the bin centre, returned as ``r``;
+    - $t$ runs over the $M$ frames chosen by ``start``, ``stop`` and ``step``;
+    - $N_a$ and $N_b$ are the numbers of sites in ``a`` and ``b``;
+    - $d_{ij}(t)$ is the minimum-image distance between sites $i$ and $j$ at frame $t$;
+    - $\operatorname{res}(i)$ is the residue of site $i$;
+    - $n_k$ is the pair count, returned as ``counts``;
+    - $\langle V \rangle$ is the box volume averaged over the $M$ frames.
+
+    The normalisation counts all $N_a N_b$ pairs, including the pairs in one
+    residue that $n_k$ leaves out.
+
+    $r_\text{max}$ may not exceed the inscribed radius of the first frame's box,
+    $\tfrac{1}{2} \min(h_1, h_2, h_3)$, where $h_1 = V / \lvert \mathbf{b} \times
+    \mathbf{c} \rvert$ is the distance between the box faces spanned by
+    $\mathbf{b}$ and $\mathbf{c}$, and likewise for $h_2$ and $h_3$; $\mathbf{a}$,
+    $\mathbf{b}$, $\mathbf{c}$ are the box vectors and $V$ the box volume.
+    Beyond it, minimum-image distances miss pairs.
     """
     edges = _edges(a, r_max, bin_width)
     analysis = InterRDF(
@@ -113,7 +148,7 @@ def intramolecular_distances(
     stop: int | None = None,
     step: int | None = None,
 ) -> IntramolecularDistances:
-    """Compute the distribution of distances between sites of ``a`` and ``b`` in one residue.
+    r"""Compute the distribution of distances between sites of ``a`` and ``b`` in one residue.
 
     Every pair of an atom of ``a`` and a different atom of ``b`` in the same
     residue is counted. Distances are minimum-image, so any wrapping state works.
@@ -134,6 +169,32 @@ def intramolecular_distances(
     -------
     IntramolecularDistances
         The distribution, with bin centres in Å.
+    Notes
+    -----
+    Histogram bin $k$ covers $r_{k-1} \le r < r_k$, and
+
+    $$
+    p(\bar r_k) = \frac{n_k}{M \, \lvert P \rvert \, \Delta r},
+    \qquad
+    n_k = \sum_{t} \sum_{(i, j) \in P} \mathbf{1}\!\left[ r_{k-1} \le d_{ij}(t) < r_k \right],
+    \qquad
+    P = \{ (i, j) : i \in a,\ j \in b,\ i \ne j,\ \operatorname{res}(i) = \operatorname{res}(j) \},
+    $$
+
+    where:
+
+    - $r_k = k \, \Delta r$ for $k = 0, \dots, K$, with $\Delta r$ the ``bin_width``
+      and $K = \lfloor r_\text{max} / \Delta r \rfloor$;
+    - $\bar r_k = (r_{k-1} + r_k) / 2$ is the bin centre, returned as ``r``;
+    - $t$ runs over the $M$ frames chosen by ``start``, ``stop`` and ``step``;
+    - $P$ is the set of pairs counted, the same in every frame;
+    - $d_{ij}(t)$ is the minimum-image distance between sites $i$ and $j$ at frame $t$;
+    - $\operatorname{res}(i)$ is the residue of site $i$;
+    - $n_k$ is the pair count, returned as ``counts``;
+    - $p(\bar r_k)$ is the probability density, returned as ``density``.
+
+    $\sum_k p(\bar r_k) \, \Delta r$ is the fraction of distances shorter than
+    $r_K$, so it is 1 when every distance is.
     """
     edges = _edges(a, r_max, bin_width)
     first, last, stride = _frames(a, start, stop, step)
