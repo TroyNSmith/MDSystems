@@ -1,0 +1,38 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      # tests/data holds a 12 GB run; fixture files are ~2 MB
+      - id: check-added-large-files
+        args: [--maxkb=5000]
+      - id: check-merge-conflict
+      - id: check-toml
+      - id: check-yaml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+  - repo: local
+    hooks:
+      - id: format
+        name: ruff format
+        entry: uv run task format
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: lint
+        name: ruff check
+        entry: uv run task lint
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: types
+        name: ty check
+        entry: uv run task types
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: test
+        name: pytest
+        entry: uv run task test
+        language: system
+        types: [python]
+        pass_filenames: false

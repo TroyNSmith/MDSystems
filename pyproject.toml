@@ -18,8 +18,8 @@ docs = [
     "sphinx-rtd-theme>=3.1.0",
 ]
 dev = [
-    "import-linter>=2.17",
     "mdsystems[docs]",
+    "pre-commit>=4.0",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
@@ -35,10 +35,10 @@ build-backend = "uv_build"
 [tool.taskipy.tasks]
 # Individual tasks for pre-commit hooks
 format = { cmd = "ruff format", help = "Format codebase" }
-lint = { cmd = "ruff check --fix", help = "Format codebase" }
-types = { cmd = "ty check", help = "Format codebase" }
-imports = { cmd = "lint-imports", help = "Check import contracts" }
+lint = { cmd = "ruff check --fix", help = "Lint codebase, fixing what ruff can" }
+types = { cmd = "ty check", help = "Type-check codebase" }
 test = { cmd = "pytest", help = "Run test suite" }
+check = { cmd = "pre-commit run --all-files", help = "Run every pre-commit hook on the whole repo" }
 # Build docs
 build-docs = { cmd = "sphinx-build -M html docs/ docs/_build", help = "Build docs with sphinx" }
 
