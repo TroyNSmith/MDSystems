@@ -7,19 +7,23 @@ Analysis of molecular dynamics trajectories, especially of liquids confined in p
 ### Trajectories
 
 **Wrapping state**:
-How a trajectory's positions relate to the periodic box: *wrapped*, *whole* or *nojump*.
-_Avoid_: mode, PBC mode, unwrapped
+Which of *whole* and *nojump* hold for a trajectory. They are independent: a trajectory can be nojump without being whole.
+_Avoid_: mode, PBC mode
 
 **Wrapped**:
-Every atom is folded back into the primary box, so molecules may be split across its faces.
+Neither whole nor nojump: every atom is folded back into the primary box, so molecules may be split across its faces.
 _Avoid_: pbc
 
 **Whole**:
-Every molecule is unbroken across box faces, but molecules may still jump by a box vector between frames.
+Every molecule is unbroken across box faces in every frame. Frameworks are exempt.
 
 **Nojump**:
 No atom jumps by a box vector between consecutive frames, so displacements over any lag are real displacements.
-_Avoid_: unwrapped
+_Avoid_: unwrapped (it can mean whole, nojump or both)
+
+**Framework**:
+A fragment bonded to its own periodic images, such as the pore wall. It can never be whole.
+_Avoid_: periodic molecule, infinite molecule
 
 **Start frame**:
 The frame from which a correlation measures displacements or reorientations, paired with frames a lag later.

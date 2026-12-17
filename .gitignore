@@ -12,5 +12,9 @@ wheels/
 # Full simulation run (12 GB); tests use a small committed fixture instead
 tests/data/
 
-# Reference clone of mdevaluate (own git repo; moving to ~/code/ref/md/mdevaluate)
-src/mdevaluate/
+# Read-only reference code: old mdsystems (also in history at 2a544c2), mdevaluate, mdanalysis
+ref/
+
+# MDAnalysis trajectory offset caches
+.*_offsets.npz
+.*_offsets.lock

@@ -1,7 +1,7 @@
 [project]
 name = "mdsystems"
 version = "0.1.0"
-description = "Add your description here"
+description = "Analysis of molecular dynamics trajectories, built on MDAnalysis"
 readme = "README.md"
 authors = [
     { name = "Troy N. Smith", email = "troy.smith@uga.edu" }
@@ -11,9 +11,6 @@ dependencies = [
     "mdanalysis>=2.11.0",
     "numpy>=2.5.5",
 ]
-
-[project.scripts]
-hoffmann = "hoffmann:main"
 
 [project.optional-dependencies]
 docs = [
@@ -42,6 +39,8 @@ lint = { cmd = "ruff check --fix", help = "Format codebase" }
 types = { cmd = "ty check", help = "Format codebase" }
 imports = { cmd = "lint-imports", help = "Check import contracts" }
 test = { cmd = "pytest", help = "Run test suite" }
-# Build and view docs
+# Build docs
 build-docs = { cmd = "sphinx-build -M html docs/ docs/_build", help = "Build docs with sphinx" }
-view-docs = { cmd = "bash fuellib/cli/view-docs.sh", help = "View docs built with sphinx" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
