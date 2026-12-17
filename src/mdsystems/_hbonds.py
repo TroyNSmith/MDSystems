@@ -7,6 +7,8 @@ import numpy as np
 from MDAnalysis import AtomGroup, Universe
 from MDAnalysis.analysis.hydrogenbonds import HydrogenBondAnalysis
 from pint import Quantity
+from scipy.sparse import coo_array
+from scipy.sparse.csgraph import connected_components
 
 from ._simulation import _atoms, _frameworks
 from ._units import ANGSTROM, PICOSECOND, magnitude, quantity, ureg
@@ -84,6 +86,28 @@ class HydrogenBondStatistics:
     mean: dict[str, float]
     std: dict[str, float]
     pairs: dict[tuple[str, str, str, str], float]
+
+
+@dataclass(frozen=True)
+class HydrogenBondClusters:
+    """Hydrogen-bond clusters counted by size, frame by frame.
+
+    Attributes
+    ----------
+    sizes
+        Cluster sizes, in molecules: 1, 2, … up to the largest found.
+    counts
+        Clusters of each size in each frame, shape ``(M, len(sizes))``.
+    mean_size
+        Mean cluster size in each frame, in molecules.
+    n_molecules
+        Liquid molecules in each frame's graph; ``sizes @ counts[t]`` equals it.
+    """
+
+    sizes: np.ndarray
+    counts: np.ndarray
+    mean_size: np.ndarray
+    n_molecules: int
 
 
 def hydrogen_bonds(
@@ -285,3 +309,86 @@ def _classify(
     ).astype(object)
     classes[in_wall[donor] | in_wall[acceptor]] = "wall"
     return classes.astype(str)
+
+
+def hydrogen_bond_clusters(
+    bonds: HydrogenBonds, molecules: AtomGroup | None = None
+) -> HydrogenBondClusters:
+    r"""Group liquid molecules into hydrogen-bond clusters in each frame.
+
+    Two molecules are in one cluster when intermolecular hydrogen bonds join
+    them, directly or through other molecules. The wall never joins two
+    molecules, and a molecule with no intermolecular bond is a cluster of size
+    1, so every molecule belongs to exactly one cluster.
+
+    Parameters
+    ----------
+    bonds
+        Bonds from [](`~mdsystems.hydrogen_bonds`).
+    molecules
+        Atoms whose residues are the liquid molecules to group. Defaults to
+        every residue outside the frameworks. Bonds to other residues are
+        ignored.
+
+    Returns
+    -------
+    HydrogenBondClusters
+        Clusters counted by size in each frame.
+
+    Notes
+    -----
+    In each frame $t$, the graph has a node for each of the $N$ liquid
+    molecules and an edge for each intermolecular hydrogen bond between two of
+    them. Its clusters are the connected components, and
+
+    $$
+    n_s(t) = \left\lvert \{ C \in \mathcal{C}(t) : \lvert C \rvert = s \} \right\rvert,
+    \qquad
+    \sum_s s \, n_s(t) = N,
+    \qquad
+    \langle s \rangle(t) = \frac{N}{\sum_s n_s(t)},
+    $$
+
+    where $\mathcal{C}(t)$ is the set of clusters at frame $t$, $\lvert C \rvert$
+    the number of molecules in cluster $C$, $n_s(t)$ is returned as ``counts``
+    and $\langle s \rangle(t)$, the mean size over clusters, as ``mean_size``.
+    """
+    universe = bonds.universe
+    atoms = _atoms(universe)
+    if molecules is None:
+        liquid = atoms.subtract(_frameworks(universe)).residues.resindices
+    else:
+        liquid = molecules.residues.resindices
+    node = np.full(atoms.resindices.max() + 1, -1)
+    node[liquid] = np.arange(len(liquid))
+    n_nodes = len(liquid)
+
+    donor_node = node[atoms.resindices[bonds.donor]]
+    acceptor_node = node[atoms.resindices[bonds.acceptor]]
+    joins = (
+        (bonds.bond_class == "intermolecular")
+        & (donor_node >= 0)
+        & (acceptor_node >= 0)
+    )
+
+    sizes_per_frame = []
+    for frame in bonds.frames:
+        edge = joins & (bonds.frame == frame)
+        graph = coo_array(
+            (np.ones(np.count_nonzero(edge)), (donor_node[edge], acceptor_node[edge])),
+            shape=(n_nodes, n_nodes),
+        )
+        _, labels = connected_components(graph, directed=False)
+        sizes_per_frame.append(np.bincount(np.bincount(labels))[1:])
+
+    largest = max((len(s) for s in sizes_per_frame), default=0)
+    counts = np.zeros((len(bonds.frames), largest), dtype=np.int64)
+    for t, frame_counts in enumerate(sizes_per_frame):
+        counts[t, : len(frame_counts)] = frame_counts
+
+    return HydrogenBondClusters(
+        sizes=np.arange(1, largest + 1),
+        counts=counts,
+        mean_size=n_nodes / counts.sum(axis=1),
+        n_molecules=n_nodes,
+    )
