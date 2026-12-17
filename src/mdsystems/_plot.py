@@ -6,6 +6,7 @@ import matplotlib.pyplot as plt
 import pint
 from matplotlib.axes import Axes
 
+from ._space import RadialDensityProfile
 from ._structure import RDF, IntramolecularDistances
 from ._units import ANGSTROM, ureg
 
@@ -77,6 +78,41 @@ def intramolecular_distances(
     symbol = _symbol(unit)
     ax.set_xlabel(f"r / {symbol}")
     ax.set_ylabel(f"probability density / {symbol}⁻¹")
+    return ax
+
+
+def radial_density(
+    result: RadialDensityProfile,
+    *,
+    ax: Axes | None = None,
+    r_unit: str | pint.Unit = ANGSTROM,
+    **kwargs: Any,
+) -> Axes:
+    """Plot a radial density profile against distance from the pore axis.
+
+    Parameters
+    ----------
+    result
+        The profile, as returned by :func:`mdsystems.radial_density`.
+    ax
+        Axes to draw on. Defaults to the Axes of a new figure.
+    r_unit
+        Length unit for r, such as ``"nm"``. The density is drawn in its inverse
+        cube, and both labels name their unit.
+    **kwargs
+        Passed to :meth:`matplotlib.axes.Axes.plot`, such as ``label`` or ``color``.
+
+    Returns
+    -------
+    matplotlib.axes.Axes
+        The Axes drawn on, with both axis labels set and nothing else changed.
+    """
+    unit = _length_unit(r_unit)
+    ax = _axes(ax)
+    ax.plot(result.r.m_as(unit), result.density.m_as(unit**-3), **kwargs)
+    symbol = _symbol(unit)
+    ax.set_xlabel(f"r / {symbol}")
+    ax.set_ylabel(f"number density / {symbol}⁻³")
     return ax
 
 
