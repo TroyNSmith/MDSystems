@@ -12,10 +12,8 @@ runpy.run_path(os.path.join(os.environ["GREAT_DOCS_SOURCE_DIR"], "user_guide", "
 mdsystems computes two distributions of distances between sites: the RDF between molecules, and the intramolecular distance distribution within one molecule. Both use minimum-image distances, so they work in any [wrapping state](wrapping-state.qmd).
 
 ```{python}
-import matplotlib.pyplot as plt
-
 import mdsystems
-from mdsystems import ureg
+from mdsystems import plot, ureg
 
 sim = mdsystems.open("run.tpr", "traj.xtc", whole=False, nojump=False)
 o = sim.universe.select_atoms("resname OCT and name O01")
@@ -29,10 +27,7 @@ c = sim.universe.select_atoms("resname OCT and name C0O")
 ```{python}
 result = mdsystems.rdf(o, c, r_max=12 * ureg.angstrom, bin_width=0.1 * ureg.angstrom)
 
-plt.plot(result.r.m_as("angstrom"), result.g)
-plt.xlabel("r / Å")
-plt.ylabel("g(r)")
-plt.show()
+plot.rdf(result);
 ```
 
 g(r) is normalised by the density of `b` over the whole box. In a pore it doesn't settle at 1: the liquid is denser than the box average, and at distances near the pore radius the wall leaves fewer neighbours.
@@ -46,10 +41,26 @@ g(r) is normalised by the density of `b` over the whole box. In a pore it doesn'
 ```{python}
 result = mdsystems.intramolecular_distances(o, c, r_max=12 * ureg.angstrom)
 
-plt.plot(result.r.m_as("angstrom"), result.density.m_as("1/angstrom"))
-plt.xlabel("r / Å")
-plt.ylabel("probability density / Å⁻¹")
+plot.intramolecular_distances(result, r_unit="nm");
+```
+
+It isn't a g(r) and isn't normalised by density. `density` is a probability density in 1/Å that integrates to 1 when every distance is shorter than `r_max`. Above, `r_unit="nm"` draws r in nm and the density in nm⁻¹; the result itself stays in Å.
+
+## Plotting
+
+`mdsystems.plot` draws each kind of result with matplotlib, which the `plot` extra installs (`pip install mdsystems[plot]`). Each function sets both axis labels, naming their units, and returns the matplotlib Axes. It leaves the legend, title and style to you. Pass `ax` to draw on Axes you already have, and any other keyword goes to matplotlib, so two results overlay like this:
+
+```{python}
+import matplotlib.pyplot as plt
+
+o_o = mdsystems.rdf(o, o, r_max=12 * ureg.angstrom)
+o_c = mdsystems.rdf(o, c, r_max=12 * ureg.angstrom)
+
+fig, ax = plt.subplots()
+plot.rdf(o_o, ax=ax, label="O–O")
+plot.rdf(o_c, ax=ax, label="O–C")
+ax.legend()
 plt.show()
 ```
 
-It isn't a g(r) and isn't normalised by density. `density` is a probability density in 1/Å that integrates to 1 when every distance is shorter than `r_max`.
+`mdsystems.plot` never calls `show()` or `savefig()`: saving a figure is up to you.
