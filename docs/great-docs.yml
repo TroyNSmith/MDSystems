@@ -49,6 +49,13 @@ reference:
       - pore_centre
       - radial_density
       - RadialDensityProfile
+  - title: Hydrogen bonds
+    desc: Detecting hydrogen bonds, and counting them by class.
+    contents:
+      - hydrogen_bonds
+      - HydrogenBonds
+      - hydrogen_bond_statistics
+      - HydrogenBondStatistics
   - title: Plotting
     desc: Drawing results with matplotlib, from the plot extra.
     contents:

@@ -1,0 +1,68 @@
+---
+title: Hydrogen bonds
+description: Finding hydrogen bonds, and counting them by class.
+---
+
+```{python}
+#| include: false
+import os, runpy
+runpy.run_path(os.path.join(os.environ["GREAT_DOCS_SOURCE_DIR"], "user_guide", "_setup.py"))
+```
+
+`hydrogen_bonds()` searches every frame once and returns a table of the bonds it finds. Everything else, such as `hydrogen_bond_statistics()`, works from that table, so it is cheap to re-run with other settings.
+
+## Finding hydrogen bonds
+
+Pass the donors and acceptors as atoms. Each donor's hydrogens come from the topology's bonds, so an atom with no hydrogen, like the wall's siloxane oxygen `Os`, can accept but never donates:
+
+```{python}
+import mdsystems
+from mdsystems import ureg
+
+sim = mdsystems.open("run.tpr", "traj.xtc", whole=False, nojump=False)
+u = sim.universe
+donors = u.select_atoms("(resname OCT and name O01) or (resname PORE and name Oh)")
+acceptors = u.select_atoms("(resname OCT and name O01) or (resname PORE and name Oh Os)")
+
+bonds = mdsystems.hydrogen_bonds(donors, acceptors)
+len(bonds)
+```
+
+Donor $D$, its hydrogen $H$ and acceptor $A$ are bonded in a frame when
+
+$$
+\lVert \mathbf{x}_A - \mathbf{x}_D \rVert \le d_\text{DA}
+\quad\text{and}\quad
+\angle DHA \ge \theta_\text{DHA},
+$$
+
+where $\mathbf{x}$ are minimum-image positions, $\angle DHA$ is the angle at the hydrogen, $d_\text{DA}$ is `d_a_cutoff` (3.5 Å by default) and $\theta_\text{DHA}$ is `d_h_a_angle_cutoff` (150° by default). Both are Quantities, such as `d_a_cutoff=0.3 * ureg.nm`. GROMACS's `gmx hbond` asks instead for the angle at the donor, $\angle HDA \le 30°$, which is close to the default here.
+
+Each bond has a **hydrogen bond class**, decided by molecule: `"wall"` if the donor or the acceptor is in a framework, otherwise `"intramolecular"` if both are in one molecule and `"intermolecular"` if not.
+
+## Counting them
+
+`hydrogen_bond_statistics()` counts bonds in each frame by class, with their mean and standard deviation over frames:
+
+```{python}
+stats = mdsystems.hydrogen_bond_statistics(bonds)
+{name: f"{stats.mean[name]:.1f} ± {stats.std[name]:.1f}" for name in stats.mean}
+```
+
+For class $c$,
+
+$$
+n_c(t) = \sum_{b} \mathbf{1}\!\left[ t_b = t,\ c_b = c \right],
+\qquad
+\bar n_c = \frac{1}{M} \sum_t n_c(t),
+\qquad
+\sigma_c = \sqrt{\frac{1}{M} \sum_t \left( n_c(t) - \bar n_c \right)^2},
+$$
+
+where $b$ runs over the bonds, $t_b$ is the frame of bond $b$ and $c_b$ its class, and $t$ runs over the $M$ frames searched, including frames with no bonds. $n_c(t)$ is returned as `per_frame`, $\bar n_c$ as `mean` and $\sigma_c$ as `std`, with `"total"` counting every class.
+
+`pairs` gives the mean bonds per frame for each pair of donor and acceptor names, most frequent first:
+
+```{python}
+list(stats.pairs.items())[:4]
+```
