@@ -1,0 +1,43 @@
+---
+title: The pore
+description: The pore centre, the origin for distances from the pore axis.
+---
+
+```{python}
+#| include: false
+import os, runpy
+runpy.run_path(os.path.join(os.environ["GREAT_DOCS_SOURCE_DIR"], "user_guide", "_setup.py"))
+```
+
+mdsystems takes the pore axis to always be z. Distances from it are measured from the **pore centre**, where the axis crosses the xy plane, which is found again in every frame.
+
+## Pore centre
+
+`pore_centre()` gives the centre's x and y in each frame, in Å. It uses the simulation's frameworks as the wall unless you pass `wall=`:
+
+```{python}
+import mdsystems
+
+sim = mdsystems.open("run.tpr", "traj.xtc", whole=False, nojump=False)
+centre = mdsystems.pore_centre(sim)
+centre[:3]
+```
+
+A wall that fills the box apart from the channel has its plain mean at the middle of the box, wherever the pore is. Instead, mdsystems takes the wall's mean over periodic images, which points to the middle of the solid, and goes half a box from there. With box vectors $\mathbf{a}$ and $\mathbf{b}$ in the xy plane,
+
+$$
+\mathbf{x}_\text{c} = \left( \frac{\phi_a}{2\pi} + \frac{1}{2} \right) \mathbf{a}
+    + \left( \frac{\phi_b}{2\pi} + \frac{1}{2} \right) \mathbf{b},
+\qquad
+A_\alpha e^{i \phi_\alpha} = \frac{1}{N} \sum_{j=1}^{N} e^{2\pi i \, s_{j\alpha}},
+\quad \alpha \in \{a, b\},
+$$
+
+where:
+
+- $N$ is the number of wall atoms;
+- $s_{ja}$ and $s_{jb}$ are the fractional coordinates of wall atom $j$, so that $(x_j, y_j) = s_{ja} \mathbf{a} + s_{jb} \mathbf{b}$;
+- $\phi_\alpha$ is the circular mean of the $s_{j\alpha}$, as an angle, and $A_\alpha$ between 0 and 1 says how concentrated they are;
+- $\mathbf{x}_\text{c}$ is the pore centre, reduced into the box cell.
+
+The wall's density is one minus the hole's, so its first Fourier component has its phase exactly $\pi$ from the hole's: that is the half box. The result does not depend on where the pore sits in the box, on the wall drifting across a box face, or on the [wrapping state](wrapping-state.qmd). A wall with no single hole, such as one with two identical pores, has $A_\alpha \approx 0$ and is refused, as is a box whose third vector is not along z.
