@@ -35,12 +35,14 @@ reference:
     contents:
       - Sites
   - title: Structure
-    desc: RDFs and intramolecular distance distributions.
+    desc: RDFs, intramolecular distance distributions and the radius of gyration.
     contents:
       - rdf
       - RDF
       - intramolecular_distances
       - IntramolecularDistances
+      - radius_of_gyration
+      - RadiusOfGyration
   - title: Space
     desc: The pore centre, and densities against distance from the pore axis.
     contents:

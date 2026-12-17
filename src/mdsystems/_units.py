@@ -9,6 +9,7 @@ ureg = pint.get_application_registry()
 Quantity = pint.Quantity
 
 ANGSTROM = ureg.angstrom
+PICOSECOND = ureg.picosecond
 
 
 def magnitude(value: object, unit: pint.Unit, name: str) -> float:

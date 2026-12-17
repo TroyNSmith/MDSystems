@@ -1,6 +1,6 @@
 ---
 title: Structure
-description: RDFs and intramolecular distance distributions.
+description: RDFs, intramolecular distance distributions and the radius of gyration.
 ---
 
 ```{python}
@@ -99,6 +99,59 @@ plot.intramolecular_distances(result, r_unit="nm");
 ```
 
 It isn't a g(r) and isn't normalised by density. `density` is a probability density in 1/Å that integrates to 1 when every distance is shorter than `r_max`. Above, `r_unit="nm"` draws r in nm and the density in nm⁻¹; the result itself stays in Å.
+
+## Radius of gyration
+
+`radius_of_gyration()` gives the mass-weighted spread of each molecule's atoms about its centre of mass, averaged over molecules, in every frame. Each molecule is made whole first, so any wrapping state works. It is split into the part along the pore axis (z) and the part perpendicular to it:
+
+```{python}
+import matplotlib.pyplot as plt
+
+gyration = mdsystems.radius_of_gyration(sim.universe.select_atoms("resname OCT"))
+
+fig, ax = plt.subplots()
+t = gyration.time.m_as("ps")
+ax.plot(t, gyration.rg.m_as("angstrom"), label="total")
+ax.plot(t, gyration.rg_parallel.m_as("angstrom"), label="along the pore axis")
+ax.plot(t, gyration.rg_perpendicular.m_as("angstrom"), label="perpendicular")
+ax.set_xlabel("t / ps")
+ax.set_ylabel("radius of gyration / Å")
+ax.legend()
+plt.show()
+```
+
+For molecule $m$ in one frame, the gyration tensor is
+
+$$
+\mathsf{S}_m = \frac{1}{M_m} \sum_{i \in m} m_i
+    \left( \mathbf{x}_i - \mathbf{R}_m \right)
+    \left( \mathbf{x}_i - \mathbf{R}_m \right)^{\mathsf{T}},
+\qquad
+\mathbf{R}_m = \frac{1}{M_m} \sum_{i \in m} m_i \mathbf{x}_i,
+\qquad
+M_m = \sum_{i \in m} m_i,
+$$
+
+and the results are
+
+$$
+R_g = \Big\langle \sqrt{\operatorname{tr} \mathsf{S}_m} \Big\rangle_m,
+\qquad
+R_{g,\parallel} = \Big\langle \sqrt{S_{m,zz}} \Big\rangle_m,
+\qquad
+R_{g,\perp} = \Big\langle \sqrt{S_{m,xx} + S_{m,yy}} \Big\rangle_m,
+\qquad
+\bar{\mathsf{S}} = \big\langle \mathsf{S}_m \big\rangle_m,
+$$
+
+where:
+
+- $i$ runs over the selected atoms of molecule $m$, with mass $m_i$ and position $\mathbf{x}_i$ once the molecule is whole;
+- $\mathbf{R}_m$ is the molecule's centre of mass and $M_m$ its mass;
+- $\langle \cdot \rangle_m$ is the mean over molecules in one frame;
+- $R_g$, $R_{g,\parallel}$, $R_{g,\perp}$ and $\bar{\mathsf{S}}$ are returned as `rg`, `rg_parallel`, `rg_perpendicular` and `tensor`, alongside each frame's `time`.
+
+For each molecule $R_g^2 = R_{g,\parallel}^2 + R_{g,\perp}^2$, but the means are taken of the square roots, so the identity holds only roughly for the averages. A randomly oriented molecule has $R_{g,\parallel}^2 = R_g^2/3$: more than that means molecules line up with the pore, less means they lie across it.
 
 ## Plotting
 
