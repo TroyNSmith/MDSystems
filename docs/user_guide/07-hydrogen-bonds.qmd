@@ -1,6 +1,6 @@
 ---
 title: Hydrogen bonds
-description: Finding hydrogen bonds, counting them by class, and grouping molecules into clusters.
+description: Finding hydrogen bonds, counting them by class and by distance from the pore axis, and grouping molecules into clusters.
 ---
 
 ```{python}
@@ -95,3 +95,43 @@ n_s(t) = \left\lvert \{ C \in \mathcal{C}(t) : \lvert C \rvert = s \} \right\rve
 $$
 
 where $\mathcal{C}(t)$ is the set of clusters at frame $t$ and $\lvert C \rvert$ the number of molecules in cluster $C$. $n_s(t)$ is returned as `counts`, with the sizes $s$ as `sizes`, and $\langle s \rangle(t)$, the mean size over clusters, as `mean_size`. Because every molecule is counted, $\sum_s s \, n_s / N$ is a distribution you can compare between systems of different size. By default the liquid is every molecule outside the frameworks; pass `molecules=` to choose.
+
+## Bonds by distance from the pore axis
+
+`hydrogen_bond_profile()` counts bonds per donor, and per acceptor, against distance from the [pore axis](pore.qmd). Dividing by the donors at each distance takes out the density's layering, so what is left says whether molecules near the wall bond less, or bond to the wall instead. Pass the donors and acceptors to count, here the octanol oxygens alone:
+
+```{python}
+octanol_o = u.select_atoms("resname OCT and name O01")
+profile = mdsystems.hydrogen_bond_profile(
+    bonds, octanol_o, octanol_o, bin_width=1 * ureg.angstrom
+)
+
+fig, ax = plt.subplots()
+r = profile.r.m_as("angstrom")
+for name in ("intermolecular", "wall", "total"):
+    ax.plot(r, profile.per_donor[name], label=name)
+ax.set_xlabel("r / Å")
+ax.set_ylabel("hydrogen bonds per donor")
+ax.legend()
+plt.show()
+```
+
+For histogram bin $k$, which covers $r_{k-1} \le r < r_k$, and class $c$,
+
+$$
+n^\text{D}_c(\bar r_k) = \frac{\sum_t B^\text{D}_{c,k}(t)}{\sum_t D_k(t)},
+\qquad
+B^\text{D}_{c,k}(t) = \sum_{b} \mathbf{1}\!\left[ t_b = t,\ c_b = c,\
+    r_{k-1} \le \rho_{D_b}(t) < r_k \right],
+\qquad
+D_k(t) = \sum_{i \in \text{donors}} \mathbf{1}\!\left[ r_{k-1} \le \rho_i(t) < r_k \right],
+$$
+
+where:
+
+- $\bar r_k$ is the bin centre, returned as `r`, and the bins are `bin_width` wide;
+- $t$ runs over the frames of `bonds`, and $b$ over its bonds whose donor $D_b$ is among the donors passed, with frame $t_b$ and class $c_b$;
+- $\rho_i(t)$ is atom $i$'s minimum-image distance in the xy plane from the pore centre at frame $t$;
+- $\sum_t D_k(t)$ is returned as `donors`, and $n^\text{D}_c$ as `per_donor[c]`.
+
+`per_acceptor` is the same with each bond placed at its acceptor and divided by the acceptors at each distance. Bins with no donor (or acceptor) are NaN. In this pore, octanol in the middle bonds only to other octanol, while near the wall its bonds go to the wall's silanols instead.

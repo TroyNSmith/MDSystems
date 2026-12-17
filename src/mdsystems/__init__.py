@@ -2,9 +2,11 @@
 
 from ._hbonds import (
     HydrogenBondClusters,
+    HydrogenBondProfile,
     HydrogenBonds,
     HydrogenBondStatistics,
     hydrogen_bond_clusters,
+    hydrogen_bond_profile,
     hydrogen_bond_statistics,
     hydrogen_bonds,
 )
@@ -24,6 +26,7 @@ from ._units import ureg
 __all__ = [
     "RDF",
     "HydrogenBondClusters",
+    "HydrogenBondProfile",
     "HydrogenBondStatistics",
     "HydrogenBonds",
     "IntramolecularDistances",
@@ -32,6 +35,7 @@ __all__ = [
     "Simulation",
     "Sites",
     "hydrogen_bond_clusters",
+    "hydrogen_bond_profile",
     "hydrogen_bond_statistics",
     "hydrogen_bonds",
     "intramolecular_distances",
