@@ -48,8 +48,11 @@ The site that places an orientation vector's molecule in space for spatial binni
 
 ### Space
 
+**Pore axis**:
+The line the pore runs along. It is always z.
+
 **Pore centre**:
-The geometric centre of the pore atoms in each frame. It is the origin for radial distances and z bounds.
+Where the pore axis crosses the xy plane in each frame. It is found from the pore wall's mean position, taken over periodic images, which falls in the middle of the wall half a box away from the pore. It is the origin for radial distances and z bounds. It is not the plain mean of the wall atoms, which lands at the box centre when the wall fills the box.
 _Avoid_: box centre, system centre
 
 **Spatial bin**:
@@ -75,5 +78,18 @@ How the distances between two sites of the same molecule are distributed. It is 
 _Avoid_: intramolecular RDF
 
 **Radial density profile**:
-The density of a selection as a function of distance from the pore centre.
+The number density of a selection as a function of distance from the pore axis, averaged over frames. A uniform liquid gives a flat profile.
 _Avoid_: RDF, spatial RDF, radial distribution
+
+**Radius of gyration**:
+The mass-weighted spread of a molecule's atoms about its centre of mass, averaged over molecules. In a pore it has a part along the pore axis and a part perpendicular to it, which together show whether molecules line up with the channel.
+_Avoid_: radius of gyration along x or y (no axis but z has meaning in a pore)
+
+### Hydrogen bonds
+
+**Hydrogen bond class**:
+Which kind of partners a hydrogen bond joins: *intramolecular* (one molecule), *intermolecular* (two liquid molecules) or *wall* (one partner in a framework). Classes are decided by molecule, never by atom.
+
+**Hydrogen-bond cluster**:
+A set of liquid molecules joined to one another, directly or through others, by intermolecular hydrogen bonds in one frame. The wall never joins two molecules into one cluster. A molecule with no intermolecular bonds is a cluster of size 1, so every molecule belongs to exactly one cluster.
+_Avoid_: counting bonds rather than molecules as cluster members
