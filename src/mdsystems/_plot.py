@@ -24,13 +24,13 @@ def rdf(
     Parameters
     ----------
     result
-        The RDF, as returned by :func:`mdsystems.rdf`.
+        The RDF, as returned by [](`~mdsystems.rdf`).
     ax
         Axes to draw on. Defaults to the Axes of a new figure.
     r_unit
         Length unit for r, such as ``"nm"``. The x label names it.
     **kwargs
-        Passed to :meth:`matplotlib.axes.Axes.plot`, such as ``label`` or ``color``.
+        Passed to `matplotlib.axes.Axes.plot`, such as ``label`` or ``color``.
 
     Returns
     -------
@@ -57,14 +57,14 @@ def intramolecular_distances(
     Parameters
     ----------
     result
-        The distribution, as returned by :func:`mdsystems.intramolecular_distances`.
+        The distribution, as returned by [](`~mdsystems.intramolecular_distances`).
     ax
         Axes to draw on. Defaults to the Axes of a new figure.
     r_unit
         Length unit for r, such as ``"nm"``. The density is drawn in its inverse,
         and both labels name their unit.
     **kwargs
-        Passed to :meth:`matplotlib.axes.Axes.plot`, such as ``label`` or ``color``.
+        Passed to `matplotlib.axes.Axes.plot`, such as ``label`` or ``color``.
 
     Returns
     -------
