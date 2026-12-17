@@ -7,6 +7,13 @@ site_url: https://troynsmith.github.io/MDSystems/
 parser: numpy
 dynamic: true
 
+# Navbar logo with the site title beside it; the landing-page hero and the favicon
+# are generated from it. docs/logo/README.md says how the files are made
+logo:
+  light: assets/logo.svg
+  dark: assets/logo-dark.svg
+  show_title: true
+
 authors:
   - name: Troy N. Smith
     role: Author

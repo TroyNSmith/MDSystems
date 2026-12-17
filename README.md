@@ -1,4 +1,12 @@
-# mdsystems
+<div class="content-hidden">
+<!-- GitHub only: the docs homepage shows the logo in its hero instead -->
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/lockup-dark.svg">
+    <img alt="mdsystems" src="docs/assets/lockup.svg" height="64">
+  </picture>
+</h1>
+</div>
 
 Analysis of molecular dynamics trajectories, especially of liquids confined in pores, built on [MDAnalysis](https://www.mdanalysis.org).
 
