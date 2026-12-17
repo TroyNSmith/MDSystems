@@ -62,3 +62,7 @@ source = ["mdsystems"]
 [tool.coverage.report]
 fail_under = 80
 show_missing = true
+
+# A standalone uv script with its own inline dependencies, not in this environment
+[tool.ty.src]
+exclude = ["docs/logo/make_logo.py"]
