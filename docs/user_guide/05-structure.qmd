@@ -1,0 +1,55 @@
+---
+title: Structure
+description: RDFs and intramolecular distance distributions.
+---
+
+```{python}
+#| include: false
+import os, runpy
+runpy.run_path(os.path.join(os.environ["GREAT_DOCS_SOURCE_DIR"], "user_guide", "_setup.py"))
+```
+
+mdsystems computes two distributions of distances between sites: the RDF between molecules, and the intramolecular distance distribution within one molecule. Both use minimum-image distances, so they work in any [wrapping state](wrapping-state.qmd).
+
+```{python}
+import matplotlib.pyplot as plt
+
+import mdsystems
+from mdsystems import ureg
+
+sim = mdsystems.open("run.tpr", "traj.xtc", whole=False, nojump=False)
+o = sim.universe.select_atoms("resname OCT and name O01")
+c = sim.universe.select_atoms("resname OCT and name C0O")
+```
+
+## RDF
+
+`rdf()` gives g(r) of `b` around `a`. Pairs within the same molecule are never counted, so the O–C RDF below shows only neighbours in other molecules:
+
+```{python}
+result = mdsystems.rdf(o, c, r_max=12 * ureg.angstrom, bin_width=0.1 * ureg.angstrom)
+
+plt.plot(result.r.m_as("angstrom"), result.g)
+plt.xlabel("r / Å")
+plt.ylabel("g(r)")
+plt.show()
+```
+
+g(r) is normalised by the density of `b` over the whole box. In a pore it doesn't settle at 1: the liquid is denser than the box average, and at distances near the pore radius the wall leaves fewer neighbours.
+
+`r_max` defaults to the radius of the largest sphere that fits inside the box, the furthest that minimum-image distances count every pair. A larger `r_max` is refused.
+
+## Intramolecular distance distribution
+
+`intramolecular_distances()` gives the distribution of distances between sites of the same molecule, such as the oxygen and the terminal carbon of each octanol:
+
+```{python}
+result = mdsystems.intramolecular_distances(o, c, r_max=12 * ureg.angstrom)
+
+plt.plot(result.r.m_as("angstrom"), result.density.m_as("1/angstrom"))
+plt.xlabel("r / Å")
+plt.ylabel("probability density / Å⁻¹")
+plt.show()
+```
+
+It isn't a g(r) and isn't normalised by density. `density` is a probability density in 1/Å that integrates to 1 when every distance is shorter than `r_max`.

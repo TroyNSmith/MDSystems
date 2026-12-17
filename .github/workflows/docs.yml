@@ -1,0 +1,40 @@
+name: docs
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+# One deployment at a time; a newer push replaces a queued one
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      # The docs extra only: great-docs and quarto-cli, which installs Quarto
+      - run: uv sync --locked --extra docs
+      - run: uv run --no-sync great-docs lint
+      # Guide pages run their code against tests/fixtures/pore_oct on every build
+      - run: uv run --no-sync great-docs build
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs/_site
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

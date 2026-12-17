@@ -1,0 +1,64 @@
+---
+title: Opening a simulation
+description: Opening a trajectory with its wrapping state declared.
+---
+
+```{python}
+#| include: false
+import os, runpy
+runpy.run_path(os.path.join(os.environ["GREAT_DOCS_SOURCE_DIR"], "user_guide", "_setup.py"))
+```
+
+`open()` reads a topology and a trajectory and returns a `Simulation`: the MDAnalysis `Universe` together with the trajectory's [wrapping state](wrapping-state.qmd).
+
+```{python}
+import mdsystems
+
+sim = mdsystems.open("run.tpr", "traj.xtc", whole=False, nojump=False)
+sim.universe
+```
+
+The topology needs bonds, as a GROMACS `.tpr` has: mdsystems uses them to find frameworks and to make molecules whole.
+
+## Declaring the state
+
+`whole` and `nojump` are required keyword arguments. They aren't guessed from the file, because a wrong guess would quietly give wrong results.
+
+When you declare `whole=True`, `open()` checks the first frame and refuses a file whose molecules are broken:
+
+```{python}
+try:
+    mdsystems.open("run.tpr", "traj.xtc", whole=True, nojump=False)
+except ValueError as error:
+    print(error)
+```
+
+`nojump` can't be checked cheaply, so declare it only for files written by `write_nojump()` or an equivalent tool.
+
+## Making molecules whole as frames are read
+
+If a file isn't whole, `make_whole=True` makes its molecules whole as each frame is read. The result is a whole `Simulation`:
+
+```{python}
+sim = mdsystems.open("run.tpr", "traj.xtc", whole=False, nojump=False, make_whole=True)
+sim.whole
+```
+
+Frameworks are left as they are. A nojump file stays nojump.
+
+## Frameworks and molecules
+
+`Simulation.frameworks` holds the atoms of every framework, and `Simulation.molecules` holds everything else:
+
+```{python}
+sim.frameworks.n_atoms, sim.molecules.n_atoms
+```
+
+## Working with the Universe
+
+`sim.universe` is an ordinary MDAnalysis `Universe`, so selections and MDAnalysis's own analyses work on it unchanged. Positions are in Å, MDAnalysis's unit:
+
+```{python}
+octanol_o = sim.universe.select_atoms("resname OCT and name O01")
+octanol_o.positions[:3]
+```

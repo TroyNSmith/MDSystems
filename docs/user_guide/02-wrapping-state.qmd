@@ -1,0 +1,49 @@
+---
+title: Wrapping state
+description: Whole, nojump and wrapped trajectories, and preparing a nojump file.
+---
+
+```{python}
+#| include: false
+import os, runpy
+runpy.run_path(os.path.join(os.environ["GREAT_DOCS_SOURCE_DIR"], "user_guide", "_setup.py"))
+```
+
+Every trajectory has a **wrapping state**: whether it is *whole*, and whether it is *nojump*. mdsystems can't tell these from the file, so you declare them when you open it, and each analysis checks that the state it needs holds.
+
+## The three states
+
+**Wrapped**
+: Every atom is folded back into the primary box, so a molecule near a box face may be split across it. GROMACS writes trajectories this way.
+
+**Whole**
+: Every molecule is unbroken across the box faces in every frame. Centres of mass and orientation vectors need this.
+
+**Nojump**
+: No atom jumps by a box vector between consecutive frames, so the distance an atom moves over any lag is how far it really moved. Mean squared displacements and other dynamics need this.
+
+Whole and nojump are independent. A file can be nojump without being whole: `gmx trjconv -pbc nojump` against a `.tpr` whose molecules are broken produces exactly that.
+
+## Frameworks
+
+A **framework** is a fragment bonded to its own periodic images, such as a pore wall. It can never be whole, so "whole" always means every molecule but the frameworks. mdsystems finds frameworks itself, from the bonds in the first frame.
+
+## Preparing a nojump trajectory
+
+Making molecules whole can be done as each frame is read, but nojump can't: it depends on the previous frame, and analyses read frames out of order. Prepare a nojump file once, before analysing, with `write_nojump()`:
+
+```{python}
+import mdsystems
+
+path = mdsystems.write_nojump("run.tpr", "traj.xtc", "traj_nojump.xtc", whole=False)
+path
+```
+
+`whole` says whether the *input* is already whole. When it isn't, molecules are made whole on the way, so the file written is always whole and nojump. Open it as such:
+
+```{python}
+sim = mdsystems.open("run.tpr", "traj_nojump.xtc", whole=True, nojump=True)
+sim.whole, sim.nojump
+```
+
+`write_nojump()` reads the whole trajectory once, in order, so on a full run expect it to take about as long as one pass over the file.

@@ -13,10 +13,15 @@ dependencies = [
     "pint>=0.26.2",
 ]
 
+[project.urls]
+Documentation = "https://troynsmith.github.io/MDSystems/"
+Repository = "https://github.com/TroyNSmith/MDSystems"
+
 [project.optional-dependencies]
+# Great Docs builds the site with Quarto; quarto-cli installs the Quarto binary
 docs = [
-    "sphinx>=9.2.0",
-    "sphinx-rtd-theme>=3.1.0",
+    "great-docs>=0.18.0",
+    "quarto-cli>=1.11.9",
 ]
 # What CI installs to run the tests: no formatters, linters or type checkers
 test = [
@@ -44,8 +49,9 @@ types = { cmd = "ty check", help = "Type-check codebase" }
 test = { cmd = "pytest", help = "Run test suite" }
 cov = { cmd = "pytest --cov", help = "Run test suite with coverage, failing under the minimum" }
 check = { cmd = "pre-commit run --all-files", help = "Run every pre-commit hook on the whole repo" }
-# Build docs
-build-docs = { cmd = "sphinx-build -M html docs/ docs/_build", help = "Build docs with sphinx" }
+# Docs site (docs/great-docs.yml); not a pre-commit hook, too slow
+docs-build = { cmd = "great-docs build", help = "Build the docs site into docs/_site" }
+docs-preview = { cmd = "great-docs preview", help = "Serve the built docs site locally" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

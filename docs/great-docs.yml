@@ -1,0 +1,35 @@
+# Great Docs configuration: only what differs from the defaults.
+# Every option, with its default: https://posit-dev.github.io/great-docs/user-guide/configuration.html
+# The User Guide is docs/user_guide/; the API reference is generated from __all__.
+
+site_url: https://troynsmith.github.io/MDSystems/
+
+parser: numpy
+dynamic: true
+
+authors:
+  - name: Troy N. Smith
+    role: Author
+
+reference:
+  - title: Simulations
+    desc: Opening a trajectory with its wrapping state, and preparing nojump files.
+    contents:
+      - open
+      - Simulation
+      - write_nojump
+  - title: Structure
+    desc: RDFs and intramolecular distance distributions.
+    contents:
+      - rdf
+      - RDF
+      - intramolecular_distances
+      - IntramolecularDistances
+  - title: Units
+    desc: The Pint registry for dimensional inputs.
+    contents:
+      - ureg
+
+# Guide pages run against tests/fixtures/pore_oct on every build, so an API change
+# that breaks an example fails the build instead of leaving a stale cached output
+freeze: false

@@ -1,0 +1,20 @@
+---
+title: Installation
+description: Installing mdsystems.
+---
+
+mdsystems needs Python 3.14 or later. It isn't on PyPI yet, so install it from GitHub:
+
+```sh
+uv add git+https://github.com/TroyNSmith/MDSystems
+```
+
+or, with pip:
+
+```sh
+pip install git+https://github.com/TroyNSmith/MDSystems
+```
+
+This brings in [MDAnalysis](https://www.mdanalysis.org), which reads the trajectories, and [Pint](https://pint.readthedocs.io), which carries units through the API.
+
+The examples in this guide run on a short test trajectory: 20 frames of octanol confined in a pore. Its topology is `run.tpr`, and `traj.xtc` is the trajectory as GROMACS wrote it.

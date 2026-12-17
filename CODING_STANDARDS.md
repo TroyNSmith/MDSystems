@@ -21,3 +21,7 @@ The public API of `mdsystems`, and of each public submodule, is exactly its `__a
 Inside a private module, an underscore means "used only in this module". A name that other modules of the package import needs no underscore of its own: `from ._units import magnitude`, not `_magnitude`.
 
 Tests use only public names. A helper that seems to need its own test is a sign that it should be public, or that a public test is missing a case.
+
+## User guide
+
+A change to the public API updates `docs/user_guide/` in the same change: a new name gets a place in the guide, and a changed one gets its examples updated. A new public name also gets a place in the `reference:` sections of `docs/great-docs.yml`. The guide's examples run on every docs build, so one that now raises fails it, but only a reader notices one that is missing or quietly out of date.

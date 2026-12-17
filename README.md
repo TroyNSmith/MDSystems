@@ -2,6 +2,8 @@
 
 Analysis of molecular dynamics trajectories, especially of liquids confined in pores, built on [MDAnalysis](https://www.mdanalysis.org).
 
+Documentation, with a user guide and the API reference: https://troynsmith.github.io/MDSystems/
+
 ```python
 import mdsystems
 
@@ -22,3 +24,10 @@ uv run task check
 ```
 
 Terms are defined in `GLOSSARY.md`, and decisions are recorded in `docs/adr/`.
+
+The docs site is built with [Great Docs](https://posit-dev.github.io/great-docs/) from `docs/great-docs.yml`, the guide pages in `docs/user_guide/` and the docstrings:
+
+```sh
+uv run task docs-build    # into docs/_site
+uv run task docs-preview  # serve it locally
+```

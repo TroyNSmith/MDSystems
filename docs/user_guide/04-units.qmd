@@ -1,0 +1,66 @@
+---
+title: Units
+description: Pint Quantities in, Å and ps out.
+---
+
+```{python}
+#| include: false
+import os, runpy
+runpy.run_path(os.path.join(os.environ["GREAT_DOCS_SOURCE_DIR"], "user_guide", "_setup.py"))
+```
+
+Every input with a dimension, such as a distance or a bin width, is a [Pint](https://pint.readthedocs.io) Quantity. A bare number would leave its unit to guesswork: is `r_max=1.2` Å or nm?
+
+## Passing quantities
+
+Build quantities with `mdsystems.ureg`:
+
+```{python}
+import mdsystems
+from mdsystems import ureg
+
+sim = mdsystems.open("run.tpr", "traj.xtc", whole=False, nojump=False)
+o = sim.universe.select_atoms("resname OCT and name O01")
+
+result = mdsystems.rdf(o, o, r_max=1.2 * ureg.nm)
+```
+
+A bare number is refused:
+
+```{python}
+try:
+    mdsystems.rdf(o, o, r_max=1.2)
+except TypeError as error:
+    print(error)
+```
+
+So is the wrong dimension:
+
+```{python}
+try:
+    mdsystems.rdf(o, o, r_max=1.2 * ureg.ps)
+except TypeError as error:
+    print(error)
+```
+
+`mdsystems.ureg` is Pint's application registry, so quantities from your own Pint setup work too, as long as you use the application registry as well.
+
+## Reading results
+
+Results with a dimension come back as quantities in Å for lengths and ps for times, whatever unit you passed in:
+
+```{python}
+result.r[-3:]
+```
+
+Convert with `.to()`:
+
+```{python}
+result.r.to("nm")[-3:]
+```
+
+Dimensionless results, such as g(r) and counts, are plain NumPy arrays.
+
+## Frames
+
+`start`, `stop` and `step` count frames, not time, and take plain integers, like slicing the trajectory.
