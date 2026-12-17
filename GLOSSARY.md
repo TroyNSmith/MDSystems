@@ -63,3 +63,17 @@ _Avoid_: bin (on its own)
 **Selection**:
 Which molecules and atoms are analysed, named by residue and atom names, never by where they are.
 _Avoid_: using a selection to filter by position (that is a spatial bin)
+
+### Structure
+
+**RDF**:
+The radial distribution function g(r) between two selections: how many sites of the second lie at distance r from a site of the first, relative to an even spread at the overall density of the box. Pairs within the same molecule are never counted. In a pore it does not settle at 1: the liquid is denser than the box average, and at distances near the pore radius the wall leaves fewer neighbours.
+_Avoid_: pair distribution (for the intramolecular case), RDF (for a radial density profile)
+
+**Intramolecular distance distribution**:
+How the distances between two sites of the same molecule are distributed. It is not a g(r) and is never normalised by density.
+_Avoid_: intramolecular RDF
+
+**Radial density profile**:
+The density of a selection as a function of distance from the pore centre.
+_Avoid_: RDF, spatial RDF, radial distribution
