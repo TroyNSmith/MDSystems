@@ -26,7 +26,11 @@ def test_public_names_are_exactly_all(name: str) -> None:
         if not attr.startswith("_")
         and not (
             isinstance(value, ModuleType)
-            and not value.__name__.startswith(f"{mdsystems.__name__}.")
+            and (
+                not value.__name__.startswith(f"{mdsystems.__name__}.")
+                # A public submodule, such as mdsystems.plot once imported, is checked on its own
+                or value.__name__ in _public_modules()
+            )
         )
     }
     assert public == set(module.__all__)

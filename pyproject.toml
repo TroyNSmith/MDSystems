@@ -20,13 +20,19 @@ Documentation = "https://troynsmith.github.io/MDSystems/"
 Repository = "https://github.com/TroyNSmith/MDSystems"
 
 [project.optional-dependencies]
+# mdsystems.plot draws results with matplotlib; analysis alone does not need it
+plot = [
+    "matplotlib>=3.11.2",
+]
 # Great Docs builds the site with Quarto; quarto-cli installs the Quarto binary
 docs = [
+    "mdsystems[plot]",
     "great-docs>=0.18.0",
     "quarto-cli>=1.11.9",
 ]
 # What CI installs to run the tests: no formatters, linters or type checkers
 test = [
+    "mdsystems[plot]",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
 ]
@@ -37,7 +43,6 @@ dev = [
     "taskipy>=1.14.1",
     "ty>=0.0.110",
 ]
-
 [build-system]
 requires = ["uv_build>=0.13.8,<0.14.0"]
 build-backend = "uv_build"

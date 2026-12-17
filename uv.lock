@@ -1448,6 +1448,7 @@ dependencies = [
 [package.optional-dependencies]
 dev = [
     { name = "great-docs" },
+    { name = "matplotlib" },
     { name = "pre-commit" },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -1458,9 +1459,14 @@ dev = [
 ]
 docs = [
     { name = "great-docs" },
+    { name = "matplotlib" },
     { name = "quarto-cli" },
 ]
+plot = [
+    { name = "matplotlib" },
+]
 test = [
+    { name = "matplotlib" },
     { name = "pytest" },
     { name = "pytest-cov" },
 ]
@@ -1468,8 +1474,11 @@ test = [
 [package.metadata]
 requires-dist = [
     { name = "great-docs", marker = "extra == 'docs'", specifier = ">=0.18.0" },
+    { name = "matplotlib", marker = "extra == 'plot'", specifier = ">=3.11.2" },
     { name = "mdanalysis", specifier = ">=2.11.0" },
     { name = "mdsystems", extras = ["docs", "test"], marker = "extra == 'dev'" },
+    { name = "mdsystems", extras = ["plot"], marker = "extra == 'docs'" },
+    { name = "mdsystems", extras = ["plot"], marker = "extra == 'test'" },
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "pint", specifier = ">=0.26.2" },
     { name = "pre-commit", marker = "extra == 'dev'", specifier = ">=4.0" },
@@ -1480,7 +1489,7 @@ requires-dist = [
     { name = "taskipy", marker = "extra == 'dev'", specifier = ">=1.14.1" },
     { name = "ty", marker = "extra == 'dev'", specifier = ">=0.0.110" },
 ]
-provides-extras = ["docs", "test", "dev"]
+provides-extras = ["plot", "docs", "test", "dev"]
 
 [[package]]
 name = "mistune"
