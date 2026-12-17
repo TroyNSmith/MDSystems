@@ -1,0 +1,14 @@
+{
+    "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
+    "ruff.path": ["${workspaceFolder}/.venv/bin/ruff"],
+    "ruff.interpreter": ["${workspaceFolder}/.venv/bin/python"],
+    "ty.path": ["${workspaceFolder}/.venv/bin/ty"],
+    "ty.interpreter": "${workspaceFolder}/.venv/bin/python",
+    "[python]": {
+        "editor.defaultFormatter": "charliermarsh.ruff",
+        "editor.formatOnSave": true,
+        "editor.codeActionsOnSave": {
+            "source.organizeImports.ruff": "explicit"
+        }
+    }
+}

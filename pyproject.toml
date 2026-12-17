@@ -1,0 +1,47 @@
+[project]
+name = "mdsystems"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Troy N. Smith", email = "troy.smith@uga.edu" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "mdanalysis>=2.11.0",
+    "numpy>=2.5.5",
+]
+
+[project.scripts]
+hoffmann = "hoffmann:main"
+
+[project.optional-dependencies]
+docs = [
+    "sphinx>=9.2.0",
+    "sphinx-rtd-theme>=3.1.0",
+]
+dev = [
+    "import-linter>=2.17",
+    "mdsystems[docs]",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+    "taskipy>=1.14.1",
+    "ty>=0.0.110",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.8,<0.14.0"]
+build-backend = "uv_build"
+
+# Developer tasks
+[tool.taskipy.tasks]
+# Individual tasks for pre-commit hooks
+format = { cmd = "ruff format", help = "Format codebase" }
+lint = { cmd = "ruff check --fix", help = "Format codebase" }
+types = { cmd = "ty check", help = "Format codebase" }
+imports = { cmd = "lint-imports", help = "Check import contracts" }
+test = { cmd = "pytest", help = "Run test suite" }
+# Build and view docs
+build-docs = { cmd = "sphinx-build -M html docs/ docs/_build", help = "Build docs with sphinx" }
+view-docs = { cmd = "bash fuellib/cli/view-docs.sh", help = "View docs built with sphinx" }

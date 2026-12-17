@@ -1,0 +1,16 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Full simulation run (12 GB); tests use a small committed fixture instead
+tests/data/
+
+# Reference clone of mdevaluate (own git repo; moving to ~/code/ref/md/mdevaluate)
+src/mdevaluate/
