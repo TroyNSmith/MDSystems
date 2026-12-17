@@ -1,0 +1,16 @@
+name: test
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      # The test extra only: pytest and pytest-cov, no dev tools
+      - run: uv sync --locked --extra test
+      - run: uv run --no-sync pytest --cov

@@ -697,22 +697,26 @@ docs = [
     { name = "sphinx" },
     { name = "sphinx-rtd-theme" },
 ]
+test = [
+    { name = "pytest" },
+    { name = "pytest-cov" },
+]
 
 [package.metadata]
 requires-dist = [
     { name = "mdanalysis", specifier = ">=2.11.0" },
-    { name = "mdsystems", extras = ["docs"], marker = "extra == 'dev'" },
+    { name = "mdsystems", extras = ["docs", "test"], marker = "extra == 'dev'" },
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "pre-commit", marker = "extra == 'dev'", specifier = ">=4.0" },
-    { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.2.0" },
-    { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=7.1.0" },
+    { name = "pytest", marker = "extra == 'test'", specifier = ">=9.2.0" },
+    { name = "pytest-cov", marker = "extra == 'test'", specifier = ">=7.1.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.17.6" },
     { name = "sphinx", marker = "extra == 'docs'", specifier = ">=9.2.0" },
     { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=3.1.0" },
     { name = "taskipy", marker = "extra == 'dev'", specifier = ">=1.14.1" },
     { name = "ty", marker = "extra == 'dev'", specifier = ">=0.0.110" },
 ]
-provides-extras = ["docs", "dev"]
+provides-extras = ["docs", "test", "dev"]
 
 [[package]]
 name = "mmtf-python"
