@@ -57,7 +57,7 @@ def open(
     whole
         Whether the file's molecules are whole. Checked on the first frame.
     nojump
-        Whether the file is nojump, e.g. written by :func:`write_nojump`.
+        Whether the file is nojump, e.g. written by [](`~mdsystems.write_nojump`).
     make_whole
         Make molecules whole as each frame is read. Frameworks are left as they
         are. Only for files that are not whole; keeps a nojump file nojump.

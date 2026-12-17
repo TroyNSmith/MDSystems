@@ -1,0 +1,3 @@
+# Sites are their own type, not pseudo-atoms in a second Universe
+
+The old mdsystems put centres of mass and orientation vectors into a second Universe of pseudo-atoms, kept in step by a transformation (`replace_with_com`, `replace_with_displacement`), so every MDAnalysis tool would accept them. That Universe had to track the first frame by frame, and it lied to MDAnalysis about masses, bonds and residues: a "position" that is really a vector, or an "atom" with a molecule's mass. A `Sites` object instead gives one position per residue at the current frame. Analyses take `AtomGroup | Sites`, and any that relied on an MDAnalysis analysis class, such as the RDF, histogram site distances themselves.
