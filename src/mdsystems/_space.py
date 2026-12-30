@@ -73,8 +73,9 @@ def pore_centre(
     Raises
     ------
     ValueError
-        If the box's third vector is not along z, or if the wall has no single
-        hole to locate, such as a wall with two identical pores.
+        If the wall has no atoms, as in an unconfined system, if the box's third
+        vector is not along z, or if the wall has no single hole to locate, such
+        as a wall with two identical pores.
 
     Notes
     -----
@@ -107,12 +108,6 @@ def pore_centre(
     is undefined and the frame is refused.
     """
     group = sim.frameworks if wall is None else wall
-    if group.n_atoms == 0:
-        msg = (
-            "The wall has no atoms: pass wall=, or open a simulation with a framework."
-        )
-        raise ValueError(msg)
-
     trajectory = group.universe.trajectory
     first, last, stride = slice(start, stop, step).indices(trajectory.n_frames)
     centres = [
@@ -123,6 +118,11 @@ def pore_centre(
 
 def _centre(wall: np.ndarray, dimensions: np.ndarray) -> np.ndarray:
     """Pore centre (x, y) in Å for one frame's wall positions."""
+    if len(wall) == 0:
+        msg = (
+            "The wall has no atoms: pass wall=, or open a simulation with a framework."
+        )
+        raise ValueError(msg)
     plane = _plane(dimensions)
     fractional = wall[:, :2] @ np.linalg.inv(plane)
     mean = np.exp(2j * np.pi * fractional).mean(axis=0)
@@ -185,6 +185,12 @@ def radial_density(
     -------
     RadialDensityProfile
         The profile, with bin centres in Å and densities in 1/Å³.
+
+    Raises
+    ------
+    ValueError
+        If the pore centre cannot be found, as in an unconfined system, or if
+        ``r_max`` is too large.
 
     Notes
     -----

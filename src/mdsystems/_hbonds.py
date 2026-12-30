@@ -456,6 +456,12 @@ def hydrogen_bond_profile(
     HydrogenBondProfile
         Bonds per donor and per acceptor in each histogram bin.
 
+    Raises
+    ------
+    ValueError
+        If the pore centre cannot be found, as in an unconfined system, or if
+        ``r_max`` is too large.
+
     Notes
     -----
     Histogram bin $k$ covers $r_{k-1} \le r < r_k$, and for class $c$

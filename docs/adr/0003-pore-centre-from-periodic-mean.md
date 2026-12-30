@@ -5,5 +5,5 @@ The pore wall is a framework that fills the box around a channel, so the plain m
 ## Considered options
 
 - **Plain mean of the wall**: gives the box centre, wrong for an off-centre or drifting pore.
-- **Periodic mean of the liquid**: simpler, but wrong once a system has bulk reservoirs beyond the pore ends, since the liquid then fills more than the channel.
+- **Periodic mean of the liquid**: simpler, but wrong once a system has reservoirs beyond the pore ends, since the liquid then fills more than the channel.
 - **Centre passed in by the user**: cannot follow drift.

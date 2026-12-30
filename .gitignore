@@ -9,7 +9,7 @@ wheels/
 # Virtual environments
 .venv
 
-# Full simulation run (12 GB); tests use a small committed fixture instead
+# Full simulation runs (12 GB); tests use small committed fixtures instead
 tests/data/
 
 # Read-only reference code: old mdsystems (also in history at 2a544c2), mdevaluate, mdanalysis
