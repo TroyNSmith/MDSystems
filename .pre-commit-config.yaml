@@ -2,7 +2,7 @@ repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
-      # tests/data holds a 12 GB run; fixture files are ~2 MB
+      # tests/data holds 12 GB of runs; fixture files are ~2 MB
       - id: check-added-large-files
         args: [--maxkb=5000]
       - id: check-merge-conflict

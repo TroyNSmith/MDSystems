@@ -46,6 +46,20 @@ _Avoid_: displacement (that is a site's movement over a lag), bond vector
 **Anchor**:
 The site that places an orientation vector's molecule in space for spatial binning. It defaults to the vector's tail.
 
+### Systems
+
+**Unconfined**:
+Having no framework anywhere in the box, whether the liquid is bulk or a mixture. An unconfined system has no pore axis or pore centre.
+_Avoid_: bulk (an unconfined mixture is not bulk)
+
+**Bulk**:
+A homogeneous liquid of one substance, with no framework. A polydisperse polymer such as PEG-200 counts as one substance.
+_Avoid_: using it for a mixture, or for the liquid in a reservoir
+
+**Reservoir**:
+Liquid beyond the ends of a pore, in a system that has one.
+_Avoid_: bulk, bulk reservoir
+
 ### Space
 
 **Pore axis**:
