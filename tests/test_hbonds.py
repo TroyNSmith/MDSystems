@@ -229,3 +229,71 @@ def test_clusters_follow_bonds_and_the_wall_never_joins():
     np.testing.assert_array_equal(clusters.sizes, [1, 2, 3])
     np.testing.assert_array_equal(clusters.counts, [[2, 0, 1]])
     np.testing.assert_allclose(clusters.mean_size, [5 / 3])
+
+
+def test_profile_classes_add_up_to_the_total(universe, bonds):
+    o = universe.select_atoms("resname OCT and name O01")
+
+    profile = mdsystems.hydrogen_bond_profile(bonds, o, o, bin_width=1.0 * ANGSTROM)
+
+    for per in (profile.per_donor, profile.per_acceptor):
+        by_class = sum(per[c] for c in ("intramolecular", "intermolecular", "wall"))
+        np.testing.assert_allclose(by_class, per["total"])
+    assert profile.donors.sum() == len(o) * 20
+    from_octanol = np.isin(bonds.donor, o.ix)
+    bonded = np.nansum(profile.per_donor["total"] * profile.donors)
+    assert bonded == pytest.approx(np.count_nonzero(from_octanol))
+    assert profile.r.units == ANGSTROM
+
+
+def test_profile_places_bonds_at_their_donor_and_acceptor():
+    # Three O-H molecules in a pore of radius 15 Å centred at (20, 20):
+    # 0 at r = 2 Å donates to 1 at r = 4.8 Å; 2 at r = 10 Å has no bond
+    liquid = [
+        [22.0, 20, 0],
+        [23.0, 20, 0],
+        [24.8, 20, 0],
+        [24.8, 21, 9],
+        [20.0, 30, 20],
+        [20.0, 31, 30],
+    ]
+    x, y = np.meshgrid(np.arange(0, 40.0), np.arange(0, 40.0))
+    grid = np.column_stack([x.ravel(), y.ravel()])
+    grid = grid[np.hypot(grid[:, 0] - 20.0, grid[:, 1] - 20.0) > 15.0]
+    wall = np.column_stack([grid, np.full(len(grid), 35.0)])
+    n_wall = len(wall)
+    universe = mda.Universe.empty(
+        6 + n_wall,
+        n_residues=4,
+        atom_resindex=[0, 0, 1, 1, 2, 2] + [3] * n_wall,
+        trajectory=True,
+    )
+    universe.add_TopologyAttr("names", ["O", "H"] * 3 + ["W"] * n_wall)
+    universe.add_TopologyAttr("resnames", ["L", "L", "L", "WALL"])
+    universe.add_TopologyAttr("masses", [16.0, 1.0] * 3 + [28.0] * n_wall)
+    universe.add_TopologyAttr("bonds", [(0, 1), (2, 3), (4, 5)])
+    universe.atoms.positions = np.concatenate([liquid, wall])
+    universe.dimensions = [40.0, 40.0, 40.0, 90.0, 90.0, 90.0]
+    oxygens = universe.select_atoms("name O")
+    walls = universe.select_atoms("name W")
+
+    bonds = mdsystems.hydrogen_bonds(oxygens, oxygens)
+    profile = mdsystems.hydrogen_bond_profile(
+        bonds,
+        oxygens,
+        oxygens,
+        wall=walls,
+        r_max=12.0 * ANGSTROM,
+        bin_width=1.0 * ANGSTROM,
+    )
+
+    assert len(bonds) == 1
+    per_donor = profile.per_donor["intermolecular"]
+    per_acceptor = profile.per_acceptor["intermolecular"]
+    assert per_donor[2] == 1.0
+    assert per_donor[4] == 0.0
+    assert per_donor[10] == 0.0
+    assert per_acceptor[4] == 1.0
+    assert per_acceptor[2] == 0.0
+    assert np.isnan(per_donor[0])
+    np.testing.assert_array_equal(np.nonzero(profile.donors)[0], [2, 4, 10])

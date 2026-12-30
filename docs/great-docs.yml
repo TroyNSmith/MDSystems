@@ -50,7 +50,7 @@ reference:
       - radial_density
       - RadialDensityProfile
   - title: Hydrogen bonds
-    desc: Detecting hydrogen bonds, counting them by class, and grouping molecules into clusters.
+    desc: Detecting hydrogen bonds, counting them by class and by distance from the pore axis, and grouping molecules into clusters.
     contents:
       - hydrogen_bonds
       - HydrogenBonds
@@ -58,6 +58,8 @@ reference:
       - HydrogenBondStatistics
       - hydrogen_bond_clusters
       - HydrogenBondClusters
+      - hydrogen_bond_profile
+      - HydrogenBondProfile
   - title: Plotting
     desc: Drawing results with matplotlib, from the plot extra.
     contents:

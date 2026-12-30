@@ -11,6 +11,7 @@ from scipy.sparse import coo_array
 from scipy.sparse.csgraph import connected_components
 
 from ._simulation import _atoms, _frameworks
+from ._space import _axial_distances, _centre, _edges
 from ._units import ANGSTROM, PICOSECOND, magnitude, quantity, ureg
 
 DEGREE = ureg.degree
@@ -108,6 +109,29 @@ class HydrogenBondClusters:
     counts: np.ndarray
     mean_size: np.ndarray
     n_molecules: int
+
+
+@dataclass(frozen=True)
+class HydrogenBondProfile:
+    """Hydrogen bonds per donor and per acceptor against distance from the pore axis.
+
+    Attributes
+    ----------
+    r
+        Histogram bin centres, as lengths in Å.
+    donors, acceptors
+        Donors and acceptors counted in each histogram bin, summed over frames.
+    per_donor, per_acceptor
+        Bonds per donor (or acceptor) in each histogram bin, by hydrogen bond
+        class and as ``"total"``. NaN where the bin holds no donor (or
+        acceptor).
+    """
+
+    r: Quantity
+    donors: np.ndarray
+    acceptors: np.ndarray
+    per_donor: dict[str, np.ndarray]
+    per_acceptor: dict[str, np.ndarray]
 
 
 def hydrogen_bonds(
@@ -391,4 +415,119 @@ def hydrogen_bond_clusters(
         counts=counts,
         mean_size=n_nodes / counts.sum(axis=1),
         n_molecules=n_nodes,
+    )
+
+
+def hydrogen_bond_profile(
+    bonds: HydrogenBonds,
+    donors: AtomGroup,
+    acceptors: AtomGroup,
+    *,
+    wall: AtomGroup | None = None,
+    r_max: Quantity | None = None,
+    bin_width: Quantity = 0.5 * ANGSTROM,
+) -> HydrogenBondProfile:
+    r"""Count hydrogen bonds per donor and per acceptor against distance from the pore axis.
+
+    Dividing by the donors (or acceptors) at each distance takes out the
+    layering of the density, so what is left says whether molecules at that
+    distance bond less, or bond to the wall instead.
+
+    Parameters
+    ----------
+    bonds
+        Bonds from [](`~mdsystems.hydrogen_bonds`), whose frames are used.
+    donors, acceptors
+        The donors and acceptors to count, such as the liquid's alone. Only
+        bonds whose donor is in ``donors`` count towards ``per_donor``, and
+        only bonds whose acceptor is in ``acceptors`` towards ``per_acceptor``.
+    wall
+        Atoms of the pore wall, which place the pore centre. Defaults to the
+        frameworks.
+    r_max
+        Largest distance from the pore axis, a length. Defaults to, and may not
+        exceed, the radius of the largest circle inside the first frame's box
+        in the xy plane.
+    bin_width
+        Width of each histogram bin, a length.
+
+    Returns
+    -------
+    HydrogenBondProfile
+        Bonds per donor and per acceptor in each histogram bin.
+
+    Notes
+    -----
+    Histogram bin $k$ covers $r_{k-1} \le r < r_k$, and for class $c$
+
+    $$
+    n^\text{D}_c(\bar r_k) = \frac{\sum_t B^\text{D}_{c,k}(t)}{\sum_t D_k(t)},
+    \qquad
+    B^\text{D}_{c,k}(t) = \sum_{b} \mathbf{1}\!\left[ t_b = t,\ c_b = c,\
+        r_{k-1} \le \rho_{D_b}(t) < r_k \right],
+    \qquad
+    D_k(t) = \sum_{i \in \text{donors}} \mathbf{1}\!\left[ r_{k-1} \le \rho_i(t) < r_k \right],
+    $$
+
+    where:
+
+    - $r_k = k \, \Delta r$ are the bin edges, with $\Delta r$ the ``bin_width``,
+      and $\bar r_k$ the bin centres, returned as ``r``;
+    - $t$ runs over the frames of ``bonds``, and $b$ over its bonds whose donor
+      $D_b$ is in ``donors``, with frame $t_b$ and class $c_b$;
+    - $\rho_i(t)$ is atom $i$'s minimum-image distance in the xy plane from the
+      pore centre at frame $t$;
+    - $\sum_t D_k(t)$ is returned as ``donors`` and $n^\text{D}_c$ as
+      ``per_donor[c]``.
+
+    ``per_acceptor`` is the same with each bond placed at its acceptor and
+    divided by the acceptors in each bin. Summed over classes, it gives
+    ``"total"``.
+    """
+    universe = bonds.universe
+    walls = _frameworks(universe) if wall is None else wall
+    trajectory = universe.trajectory
+
+    trajectory[int(bonds.frames[0])]
+    edges = _edges(universe.dimensions, r_max, bin_width)
+    n_bins = len(edges) - 1
+    names = (*CLASSES, "total")
+    bonded = {role: {name: np.zeros(n_bins) for name in names} for role in ("D", "A")}
+    present = {
+        "D": np.zeros(n_bins, dtype=np.int64),
+        "A": np.zeros(n_bins, dtype=np.int64),
+    }
+    radius = np.full(_atoms(universe).n_atoms, np.inf)
+
+    for frame in bonds.frames:
+        ts = trajectory[int(frame)]
+        centre = _centre(walls.positions, ts.dimensions)
+        in_frame = bonds.frame == frame
+        for role, group, ends in (
+            ("D", donors, bonds.donor),
+            ("A", acceptors, bonds.acceptor),
+        ):
+            radius[:] = np.inf
+            radius[group.ix] = _axial_distances(group.positions, centre, ts.dimensions)
+            present[role] += np.histogram(radius[group.ix], bins=edges)[0]
+            # Ends outside the group stay at infinity, beyond every bin
+            at = radius[ends[in_frame]]
+            for name in CLASSES:
+                mine = bonds.bond_class[in_frame] == name
+                bonded[role][name] += np.histogram(at[mine], bins=edges)[0]
+            bonded[role]["total"] += np.histogram(at, bins=edges)[0]
+
+    def per(role: str) -> dict[str, np.ndarray]:
+        with np.errstate(invalid="ignore", divide="ignore"):
+            return {
+                name: np.where(present[role] > 0, counts / present[role], np.nan)
+                for name, counts in bonded[role].items()
+            }
+
+    return HydrogenBondProfile(
+        r=quantity((edges[:-1] + edges[1:]) / 2, ANGSTROM),
+        donors=present["D"],
+        acceptors=present["A"],
+        per_donor=per("D"),
+        per_acceptor=per("A"),
     )
