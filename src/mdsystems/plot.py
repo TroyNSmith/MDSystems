@@ -6,11 +6,11 @@ style, and no ``show`` or ``savefig``.
 """
 
 try:
-    from ._plot import intramolecular_distances, rdf
+    from ._plot import intramolecular_distances, radial_density, rdf
 except ModuleNotFoundError as error:
     if error.name is None or not error.name.startswith("matplotlib"):
         raise
     msg = "mdsystems.plot needs matplotlib: install it with `pip install mdsystems[plot]`."
     raise ImportError(msg) from error
 
-__all__ = ["intramolecular_distances", "rdf"]
+__all__ = ["intramolecular_distances", "radial_density", "rdf"]
