@@ -67,6 +67,27 @@ $$
 
 where $\mathbf{a}$, $\mathbf{b}$ and $\mathbf{c}$ are the box vectors, $V$ is the box volume, and each $h$ is the distance between a pair of opposite box faces. A larger `r_max` is refused. The histogram has $K = \lfloor r_\text{max} / \Delta r \rfloor$ bins, so its last edge $r_K$ may fall just short of `r_max`.
 
+## Sites: centres of mass
+
+The RDF and the intramolecular distance distribution take [sites](`mdsystems.Sites`) as well as atoms: one point per molecule. `Sites.centres_of_mass()` puts each at its molecule's centre of mass, making the molecule whole first, so it works in any wrapping state. Here is the RDF of the octanol centres of mass:
+
+```{python}
+from mdsystems import Sites
+
+octanol = sim.universe.select_atoms("resname OCT")
+centres = Sites.centres_of_mass(octanol)
+
+plot.rdf(mdsystems.rdf(centres, centres, r_max=15 * ureg.angstrom));
+```
+
+The site of molecule $m$ is
+
+$$
+\mathbf{R}_m = \frac{\sum_{i \in m} m_i \mathbf{x}_i}{\sum_{i \in m} m_i},
+$$
+
+where $i$ runs over the selected atoms in molecule $m$, $m_i$ is the mass of atom $i$, and $\mathbf{x}_i$ is its position once the molecule is whole. g(r) follows the equation above with sites in place of atoms. `Sites.from_atoms()` makes a site of a named atom in each molecule instead, and refuses a selection with two atoms in one molecule.
+
 ## Intramolecular distance distribution
 
 `intramolecular_distances()` gives the distribution of distances between sites of the same molecule, such as the oxygen and the terminal carbon of each octanol:

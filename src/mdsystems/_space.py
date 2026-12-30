@@ -9,6 +9,7 @@ from MDAnalysis.lib.mdamath import triclinic_vectors
 from pint import Quantity
 
 from ._simulation import Simulation, _frameworks
+from ._sites import Sites
 from ._units import ANGSTROM, magnitude, quantity, ureg
 
 _BIN_WIDTH = 0.1 * ureg.angstrom
@@ -149,7 +150,7 @@ def _plane(dimensions: np.ndarray) -> np.ndarray:
 
 
 def radial_density(
-    group: AtomGroup,
+    group: AtomGroup | Sites,
     *,
     wall: AtomGroup | None = None,
     r_max: Quantity | None = None,
@@ -167,7 +168,7 @@ def radial_density(
     Parameters
     ----------
     group
-        The atoms to count.
+        The atoms to count, or [](`~mdsystems.Sites`) such as centres of mass.
     wall
         Atoms of the pore wall, which place the pore centre. Defaults to the
         frameworks of ``group``'s universe.

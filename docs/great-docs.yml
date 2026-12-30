@@ -30,6 +30,10 @@ reference:
       - open
       - Simulation
       - write_nojump
+  - title: Sites
+    desc: One point per molecule, such as a named atom or the centre of mass.
+    contents:
+      - Sites
   - title: Structure
     desc: RDFs and intramolecular distance distributions.
     contents:

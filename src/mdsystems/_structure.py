@@ -6,13 +6,16 @@ import numpy as np
 from MDAnalysis import AtomGroup
 from MDAnalysis.analysis.base import AnalysisBase
 from MDAnalysis.analysis.rdf import InterRDF
-from MDAnalysis.lib.distances import calc_bonds
+from MDAnalysis.lib.distances import calc_bonds, capped_distance
 from MDAnalysis.lib.mdamath import triclinic_vectors
 from pint import Quantity
 
+from ._sites import Sites
 from ._units import ANGSTROM, magnitude, quantity, ureg
 
 _BIN_WIDTH = 0.1 * ureg.angstrom
+
+type Points = AtomGroup | Sites
 
 
 @dataclass(frozen=True)
@@ -57,8 +60,8 @@ class IntramolecularDistances:
 
 
 def rdf(
-    a: AtomGroup,
-    b: AtomGroup,
+    a: Points,
+    b: Points,
     *,
     r_max: Quantity | None = None,
     bin_width: Quantity = _BIN_WIDTH,
@@ -74,7 +77,8 @@ def rdf(
     Parameters
     ----------
     a, b
-        Sites of the two selections.
+        Sites of the two selections: atoms, or [](`~mdsystems.Sites`) such as
+        centres of mass.
     r_max
         Largest distance, a length. Defaults to, and may not exceed, the radius
         of the largest sphere inside the first frame's box.
@@ -124,6 +128,15 @@ def rdf(
     Beyond it, minimum-image distances miss pairs.
     """
     edges = _edges(a, r_max, bin_width)
+    first, last, stride = _frames(a, start, stop, step)
+    if isinstance(a, Sites) or isinstance(b, Sites):
+        analysis = _SiteRDF(a, b, edges).run(start=first, stop=last, step=stride)
+        return RDF(
+            r=quantity((edges[:-1] + edges[1:]) / 2, ANGSTROM),
+            counts=analysis.results.counts,
+            g=analysis.results.g,
+        )
+
     analysis = InterRDF(
         a,
         b,
@@ -131,16 +144,49 @@ def rdf(
         range=(edges[0], edges[-1]),
         exclude_same="residue",
     )
-    first, last, stride = _frames(a, start, stop, step)
     analysis.run(start=first, stop=last, step=stride)
 
     results = analysis.results
     return RDF(r=quantity(results.bins, ANGSTROM), counts=results.count, g=results.rdf)
 
 
+class _SiteRDF(AnalysisBase):
+    """The RDF with InterRDF's normalisation, for sites InterRDF cannot take."""
+
+    def __init__(self, a: Points, b: Points, edges: np.ndarray) -> None:
+        super().__init__(a.universe.trajectory)
+        self.a = a
+        self.b = b
+        self.edges = edges
+
+    def _prepare(self) -> None:
+        self.results.counts = np.zeros(len(self.edges) - 1, dtype=np.int64)
+        self.volume = 0.0
+
+    def _single_frame(self) -> None:
+        pairs, distances = capped_distance(
+            self.a.positions,
+            self.b.positions,
+            max_cutoff=self.edges[-1],
+            box=self._ts.dimensions,
+        )
+        i, j = pairs.T
+        other = self.a.resindices[i] != self.b.resindices[j]
+        self.results.counts += np.histogram(distances[other], bins=self.edges)[0]
+        self.volume += self._ts.volume
+
+    def _conclude(self) -> None:
+        shells = 4 / 3 * np.pi * np.diff(self.edges**3)
+        mean_volume = self.volume / self.n_frames
+        n_pairs = len(self.a) * len(self.b)
+        self.results.g = (
+            self.results.counts * mean_volume / (self.n_frames * n_pairs * shells)
+        )
+
+
 def intramolecular_distances(
-    a: AtomGroup,
-    b: AtomGroup,
+    a: Points,
+    b: Points,
     *,
     r_max: Quantity | None = None,
     bin_width: Quantity = _BIN_WIDTH,
@@ -156,7 +202,8 @@ def intramolecular_distances(
     Parameters
     ----------
     a, b
-        Sites of the two selections.
+        Sites of the two selections: atoms, or [](`~mdsystems.Sites`) such as
+        centres of mass.
     r_max
         Largest distance, a length. Defaults to, and may not exceed, the radius
         of the largest sphere inside the first frame's box.
@@ -169,6 +216,12 @@ def intramolecular_distances(
     -------
     IntramolecularDistances
         The distribution, with bin centres in Å.
+
+    Raises
+    ------
+    ValueError
+        If no pair of different sites shares a residue, such as a site paired
+        only with itself.
     Notes
     -----
     Histogram bin $k$ covers $r_{k-1} \le r < r_k$, and
@@ -211,12 +264,18 @@ def intramolecular_distances(
 
 
 class _Intramolecular(AnalysisBase):
-    def __init__(self, a: AtomGroup, b: AtomGroup, edges: np.ndarray) -> None:
+    def __init__(self, a: Points, b: Points, edges: np.ndarray) -> None:
         super().__init__(a.universe.trajectory)
         self.a = a
         self.b = b
         self.edges = edges
         self.pairs = _same_residue_pairs(a, b)
+        if len(self.pairs[0]) == 0:
+            msg = (
+                "No pair of different sites shares a residue, so there are no "
+                "intramolecular distances to count."
+            )
+            raise ValueError(msg)
 
     def _prepare(self) -> None:
         self.results.counts = np.zeros(len(self.edges) - 1, dtype=np.int64)
@@ -229,23 +288,41 @@ class _Intramolecular(AnalysisBase):
         self.results.counts += np.histogram(distances, bins=self.edges)[0]
 
 
-def _same_residue_pairs(a: AtomGroup, b: AtomGroup) -> tuple[np.ndarray, np.ndarray]:
-    """Indices into ``a`` and ``b`` of every pair of different atoms in one residue."""
+def _same_residue_pairs(a: Points, b: Points) -> tuple[np.ndarray, np.ndarray]:
+    """Indices into ``a`` and ``b`` of every pair of different sites in one residue."""
     same_residue = a.resindices[:, None] == b.resindices[None, :]
-    different_atom = a.ix[:, None] != b.ix[None, :]
-    i, j = np.nonzero(same_residue & different_atom)
+    i, j = np.nonzero(same_residue & _different(a, b))
     return i, j
 
 
+def _different(a: Points, b: Points) -> np.ndarray | bool:
+    """Which pairs of a site of ``a`` and a site of ``b`` are not one site."""
+    ids_a, ids_b = _atom_ids(a), _atom_ids(b)
+    if ids_a is not None and ids_b is not None:
+        return ids_a[:, None] != ids_b[None, :]
+    if a is b:
+        return ~np.eye(len(a), dtype=bool)
+    return True
+
+
+def _atom_ids(points: Points) -> np.ndarray | None:
+    """The atom at each site, or None for sites that are not atoms."""
+    if isinstance(points, AtomGroup):
+        return points.ix
+    if points.kind == "atom":
+        return points.atoms.ix
+    return None
+
+
 def _frames(
-    group: AtomGroup, start: int | None, stop: int | None, step: int | None
+    group: Points, start: int | None, stop: int | None, step: int | None
 ) -> tuple[int, int, int]:
     """Frame range as plain ints; ``AnalysisBase.run`` types its defaults as ``int``."""
     n_frames = group.universe.trajectory.n_frames
     return slice(start, stop, step).indices(n_frames)
 
 
-def _edges(group: AtomGroup, r_max: Quantity | None, bin_width: Quantity) -> np.ndarray:
+def _edges(group: Points, r_max: Quantity | None, bin_width: Quantity) -> np.ndarray:
     """Histogram bin edges from 0 to ``r_max`` in Å, which minimum image must allow."""
     width = magnitude(bin_width, ANGSTROM, "bin_width")
     group.universe.trajectory[0]
