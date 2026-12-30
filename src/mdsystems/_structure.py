@@ -1,4 +1,4 @@
-"""Structure: RDFs and intramolecular distance distributions."""
+"""Structure: RDFs, intramolecular distance distributions and the radius of gyration."""
 
 from dataclasses import dataclass
 
@@ -11,7 +11,7 @@ from MDAnalysis.lib.mdamath import triclinic_vectors
 from pint import Quantity
 
 from ._sites import Sites
-from ._units import ANGSTROM, magnitude, quantity, ureg
+from ._units import ANGSTROM, PICOSECOND, magnitude, quantity, ureg
 
 _BIN_WIDTH = 0.1 * ureg.angstrom
 
@@ -57,6 +57,33 @@ class IntramolecularDistances:
     r: Quantity
     counts: np.ndarray
     density: Quantity
+
+
+@dataclass(frozen=True)
+class RadiusOfGyration:
+    """The radius of gyration of molecules, frame by frame.
+
+    Attributes
+    ----------
+    time
+        The time of each frame, in ps.
+    rg
+        Radius of gyration in each frame, averaged over molecules, in Å.
+    rg_parallel
+        The part along the pore axis (z), averaged over molecules, in Å.
+    rg_perpendicular
+        The part perpendicular to the pore axis (in xy), averaged over
+        molecules, in Å.
+    tensor
+        Gyration tensor in each frame, averaged over molecules, shape
+        ``(M, 3, 3)``, in Å².
+    """
+
+    time: Quantity
+    rg: Quantity
+    rg_parallel: Quantity
+    rg_perpendicular: Quantity
+    tensor: Quantity
 
 
 def rdf(
@@ -261,6 +288,126 @@ def intramolecular_distances(
         counts=counts,
         density=quantity(density, 1 / ANGSTROM),
     )
+
+
+def radius_of_gyration(
+    group: AtomGroup,
+    *,
+    start: int | None = None,
+    stop: int | None = None,
+    step: int | None = None,
+) -> RadiusOfGyration:
+    r"""Compute the mass-weighted radius of gyration of each molecule, averaged over molecules.
+
+    Each residue's atoms in ``group`` form one molecule. It is made whole
+    before its spread is measured, so any wrapping state works. Besides the
+    total, the radius of gyration is split into the part along the pore axis
+    (z) and the part perpendicular to it, which together show whether
+    molecules line up with the channel.
+
+    Parameters
+    ----------
+    group
+        The atoms to measure, such as ``select_atoms("resname OCT")``. The
+        topology must have masses and bonds.
+    start, stop, step
+        Frames to measure. Defaults to every frame.
+
+    Returns
+    -------
+    RadiusOfGyration
+        The radius of gyration in each frame, in Å.
+
+    Notes
+    -----
+    For molecule $m$ at frame $t$, the gyration tensor is
+
+    $$
+    \mathsf{S}_m = \frac{1}{M_m} \sum_{i \in m} m_i
+        \left( \mathbf{x}_i - \mathbf{R}_m \right)
+        \left( \mathbf{x}_i - \mathbf{R}_m \right)^{\mathsf{T}},
+    \qquad
+    \mathbf{R}_m = \frac{1}{M_m} \sum_{i \in m} m_i \mathbf{x}_i,
+    \qquad
+    M_m = \sum_{i \in m} m_i,
+    $$
+
+    and the results are
+
+    $$
+    R_g = \Big\langle \sqrt{\operatorname{tr} \mathsf{S}_m} \Big\rangle_m,
+    \qquad
+    R_{g,\parallel} = \Big\langle \sqrt{S_{m,zz}} \Big\rangle_m,
+    \qquad
+    R_{g,\perp} = \Big\langle \sqrt{S_{m,xx} + S_{m,yy}} \Big\rangle_m,
+    \qquad
+    \bar{\mathsf{S}} = \big\langle \mathsf{S}_m \big\rangle_m,
+    $$
+
+    where:
+
+    - $i$ runs over the atoms of ``group`` in molecule $m$, with mass $m_i$ and
+      position $\mathbf{x}_i$ once the molecule is whole;
+    - $\mathbf{R}_m$ is the molecule's centre of mass and $M_m$ its mass;
+    - $\langle \cdot \rangle_m$ is the mean over molecules in one frame;
+    - $R_g$, $R_{g,\parallel}$, $R_{g,\perp}$ and $\bar{\mathsf{S}}$ are returned as
+      ``rg``, ``rg_parallel``, ``rg_perpendicular`` and ``tensor``.
+
+    For each molecule $R_g^2 = R_{g,\parallel}^2 + R_{g,\perp}^2$. The means are
+    taken of the square roots, so that identity does not hold exactly for the
+    averages, and $\operatorname{tr} \bar{\mathsf{S}}$ is the mean of $R_g^2$,
+    not the square of ``rg``. For a molecule that is randomly oriented,
+    $R_{g,\parallel}^2 = R_g^2 / 3$; larger means it lies along the pore axis.
+    """
+    first, last, stride = _frames(group, start, stop, step)
+    analysis = _Gyration(group).run(start=first, stop=last, step=stride)
+
+    tensors = analysis.results.tensors
+    diagonal = np.diagonal(tensors, axis1=2, axis2=3)
+    return RadiusOfGyration(
+        time=quantity(analysis.times, PICOSECOND),
+        rg=quantity(np.sqrt(diagonal.sum(axis=2)).mean(axis=1), ANGSTROM),
+        rg_parallel=quantity(np.sqrt(diagonal[..., 2]).mean(axis=1), ANGSTROM),
+        rg_perpendicular=quantity(
+            np.sqrt(diagonal[..., :2].sum(axis=2)).mean(axis=1), ANGSTROM
+        ),
+        tensor=quantity(tensors.mean(axis=1), ANGSTROM**2),
+    )
+
+
+class _Gyration(AnalysisBase):
+    """Each molecule's gyration tensor in each frame, shape ``(M, n_molecules, 3, 3)``."""
+
+    def __init__(self, group: AtomGroup) -> None:
+        super().__init__(group.universe.trajectory)
+        order = np.argsort(group.resindices, kind="stable")
+        self.group = group[order]
+        resindices = self.group.resindices
+        self.starts = np.flatnonzero(np.r_[True, resindices[1:] != resindices[:-1]])
+        masses = self.group.masses.astype(np.float64)
+        self.weights = masses / np.repeat(
+            np.add.reduceat(masses, self.starts),
+            np.diff(np.r_[self.starts, len(masses)]),
+        )
+
+    def _prepare(self) -> None:
+        self.tensors = []
+
+    def _single_frame(self) -> None:
+        positions = self.group.unwrap(
+            compound="residues", reference=None, inplace=False
+        ).astype(np.float64)
+        counts = np.diff(np.r_[self.starts, len(positions)])
+        weighted = positions * self.weights[:, None]
+        centres = np.add.reduceat(weighted, self.starts)
+        offsets = positions - np.repeat(centres, counts, axis=0)
+        outer = self.weights[:, None, None] * offsets[:, :, None] * offsets[:, None, :]
+        self.tensors.append(np.add.reduceat(outer, self.starts))
+
+    def _conclude(self) -> None:
+        self.results.tensors = np.array(self.tensors).reshape(
+            -1, len(self.starts), 3, 3
+        )
 
 
 class _Intramolecular(AnalysisBase):
