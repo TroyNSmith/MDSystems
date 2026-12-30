@@ -37,6 +37,10 @@ reference:
       - RDF
       - intramolecular_distances
       - IntramolecularDistances
+  - title: Space
+    desc: The pore centre, the origin for distances from the pore axis.
+    contents:
+      - pore_centre
   - title: Plotting
     desc: Drawing results with matplotlib, from the plot extra.
     contents:
